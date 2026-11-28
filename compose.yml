@@ -533,7 +533,6 @@ services:
     volumes:
       - ./sogo/conf/:/etc/sogo/:z
       - ./sogo/sogo.ico:/usr/lib/GNUstep/SOGo/WebServerResources/img/sogo.ico:z
-      - ./sogo/theme.js:/usr/lib/GNUstep/SOGo/WebServerResources/js/theme.js:z
       - mysql-socket-vol-1:/run/mysqld/
       - sogo-web-vol-1:/sogo_web
       - sogo-userdata-backup-vol-1:/sogo_backup
@@ -541,9 +540,6 @@ services:
       - DBNAME=${DBNAME}
       - DBUSER=${DBUSER}
       - DBPASS=${DBPASS}
-      - SERVER_HOSTNAME=${SERVER_HOSTNAME}
-      - ACL_ANYONE=${ACL_ANYONE:-disallow}
-      - ALLOW_ADMIN_EMAIL_LOGIN=${ALLOW_ADMIN_EMAIL_LOGIN:-n}
       - IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - SOGO_EXPIRE_SESSION=${SOGO_EXPIRE_SESSION:-480}
       - MASTER=${MASTER:-y}
