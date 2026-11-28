@@ -110,7 +110,6 @@ RUN addgroup -g 5000 vmail \
   && gosu nobody true
 
 COPY syslog-ng.conf \
-  syslog-ng-redis_slave.conf \
   /etc/syslog-ng/
 COPY supervisord.conf \
   /etc/supervisor/

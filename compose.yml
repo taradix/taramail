@@ -28,8 +28,6 @@ services:
       - DBUSER=${DBUSER}
       - DBPASS=${DBPASS}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_SLAVEOF_IP=${REDIS_SLAVEOF_IP:-}
-      - REDIS_SLAVEOF_PORT=${REDIS_SLAVEOF_PORT:-}
     networks:
       default:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.241
@@ -193,8 +191,6 @@ services:
       - SKIP_FTS=${SKIP_FTS:-n}
       - MASTER=${MASTER:-y}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_SLAVEOF_IP=${REDIS_SLAVEOF_IP:-}
-      - REDIS_SLAVEOF_PORT=${REDIS_SLAVEOF_PORT:-}
       - FLATCURVE_EXPERIMENTAL=${FLATCURVE_EXPERIMENTAL:-n}
     ports:
       - '${DOVEADM_PORT:-127.0.0.1:19991}:12345'
@@ -301,8 +297,6 @@ services:
       - NETFILTER_CHAIN_NAME=${NETFILTER_CHAIN_NAME:-MAIL}
       - NETFILTER_CHAIN_COMMENT=${NETFILTER_CHAIN_COMMENT:-mail}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_SLAVEOF_IP=${REDIS_SLAVEOF_IP:-}
-      - REDIS_SLAVEOF_PORT=${REDIS_SLAVEOF_PORT:-}
       - SNAT_TO_SOURCE=${SNAT_TO_SOURCE:-}
       - SNAT6_TO_SOURCE=${SNAT6_TO_SOURCE:-}
     network_mode: "host"
@@ -395,8 +389,6 @@ services:
       - DBUSER=${DBUSER}
       - DBPASS=${DBPASS}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_SLAVEOF_IP=${REDIS_SLAVEOF_IP:-}
-      - REDIS_SLAVEOF_PORT=${REDIS_SLAVEOF_PORT:-}
       - SERVER_HOSTNAME=${SERVER_HOSTNAME}
     ports:
       - '${SMTP_PORT:-25}:25'
@@ -497,8 +489,6 @@ services:
     environment:
       - IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_SLAVEOF_IP=${REDIS_SLAVEOF_IP:-}
-      - REDIS_SLAVEOF_PORT=${REDIS_SLAVEOF_PORT:-}
     networks:
       default:
         aliases:
@@ -558,8 +548,6 @@ services:
       - SOGO_EXPIRE_SESSION=${SOGO_EXPIRE_SESSION:-480}
       - MASTER=${MASTER:-y}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_SLAVEOF_IP=${REDIS_SLAVEOF_IP:-}
-      - REDIS_SLAVEOF_PORT=${REDIS_SLAVEOF_PORT:-}
       - TZ=${TZ}
     networks:
       default:
