@@ -41,7 +41,6 @@ RUN groupadd -g 102 postfix \
 COPY supervisord.conf \
   /etc/supervisor/
 COPY syslog-ng.conf \
-  syslog-ng-redis_slave.conf \
   /etc/syslog-ng/
 COPY postfix.sh \
   /opt/

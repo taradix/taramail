@@ -48,7 +48,6 @@ COPY bootstrap-sogo.sh \
 COPY supervisord.conf \
   /etc/supervisor/
 COPY syslog-ng.conf \
-  syslog-ng-redis_slave.conf \
   /etc/syslog-ng/
 COPY stop-supervisor.sh \
   /usr/local/sbin/
