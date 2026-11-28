@@ -20,34 +20,15 @@ until [[ ! -z ${RSPAMD_V4} ]]; do
 done
 echo ${RSPAMD_V4}/32 > /etc/rspamd/custom/rspamd_trusted.map
 
-if [[ ! -z ${REDIS_SLAVEOF_IP} ]]; then
-  cat <<EOF > /etc/rspamd/local.d/redis.conf
-read_servers = "taramail-redis:6379";
-write_servers = "${REDIS_SLAVEOF_IP}:${REDIS_SLAVEOF_PORT}";
-password = "${REDIS_PASSWORD}";
-timeout = 10;
-EOF
-  until [[ $(redis-cli -h taramail-redis -a ${REDIS_PASSWORD} --no-auth-warning PING) == "PONG" ]]; do
-    echo "Waiting for Redis @redis..."
-    sleep 2
-  done
-  until [[ $(redis-cli -h ${REDIS_SLAVEOF_IP} -p ${REDIS_SLAVEOF_PORT} -a ${REDIS_PASSWORD} --no-auth-warning PING) == "PONG" ]]; do
-    echo "Waiting for Redis @${REDIS_SLAVEOF_IP}..."
-    sleep 2
-  done
-  redis-cli -h taramail-redis -a ${REDIS_PASSWORD} --no-auth-warning SLAVEOF ${REDIS_SLAVEOF_IP} ${REDIS_SLAVEOF_PORT}
-else
-  cat <<EOF > /etc/rspamd/local.d/redis.conf
+cat <<EOF > /etc/rspamd/local.d/redis.conf
 servers = "taramail-redis:6379";
 password = "${REDIS_PASSWORD}";
 timeout = 10;
 EOF
-  until [[ $(redis-cli -h taramail-redis -a ${REDIS_PASSWORD} --no-auth-warning PING) == "PONG" ]]; do
-    echo "Waiting for Redis slave..."
-    sleep 2
-  done
-  redis-cli -h taramail-redis -a ${REDIS_PASSWORD} --no-auth-warning SLAVEOF NO ONE
-fi
+until [[ $(redis-cli -h taramail-redis -a ${REDIS_PASSWORD} --no-auth-warning PING) == "PONG" ]]; do
+  echo "Waiting for Redis..."
+  sleep 2
+done
 
 # Provide additional lua modules
 chmod 755 /var/lib/rspamd
