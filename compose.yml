@@ -583,7 +583,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   unbound:
-    build: unbound
+    image: alpinelinux/unbound:latest@sha256:b6d8bfac6a327304175454c32e689ee66e699ec32caa44376202e13eac6b06c8
     volumes:
       - ./unbound/unbound.conf:/etc/unbound/unbound.conf:ro,Z
     networks:
@@ -592,6 +592,12 @@ services:
         aliases:
           - taramail-unbound
     restart: always
+    healthcheck:
+      test: [ "CMD", "nslookup", "github.com", "127.0.0.1" ]
+      start_period: 30s
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
 
 networks:
   default:
