@@ -45,7 +45,6 @@ smtpd_tls_cert_file = /etc/letsencrypt/live/fullchain.pem
 smtpd_tls_key_file = /etc/letsencrypt/live/privkey.pem
 smtp_tls_cert_file = /etc/letsencrypt/live/fullchain.pem
 smtp_tls_key_file = /etc/letsencrypt/live/privkey.pem
-smtpd_tls_dh1024_param_file = /etc/letsencrypt/dhparams.pem
 
 # SNI support
 tls_server_sni_maps = hash:/opt/postfix/conf/sni.map
@@ -64,7 +63,6 @@ smtps_smtpd_tls_mandatory_protocols = >=TLSv1.2
 smtpd_tls_mandatory_ciphers = high
 smtpd_tls_security_level = may
 smtpd_tls_auth_only = yes
-smtpd_tls_eecdh_grade = auto
 tls_preempt_cipherlist = yes
 tls_ssl_options = NO_COMPRESSION, NO_RENEGOTIATION
 
@@ -90,7 +88,7 @@ postscreen_greet_wait = 3s
 postscreen_greet_ttl = 2d
 postscreen_pipelining_enable = no
 postscreen_non_smtp_command_enable = no
-postscreen_blacklist_action = drop
+postscreen_denylist_action = drop
 postscreen_cache_map = proxy:btree:$data_directory/postscreen_cache
 postscreen_cache_cleanup_interval = 24h
 
