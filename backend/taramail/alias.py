@@ -34,6 +34,7 @@ from taramail.schemas import (
     DomainStr,
     GotoStr,
 )
+from taramail.sogo import Sogo
 
 
 class AliasError(Exception):
@@ -113,6 +114,7 @@ class AliasManager:
         lambda self: DomainManager(self.db, None),
         takes_self=True,
     ))
+    sogo: Sogo = field(default=Factory(lambda self: Sogo(self.db), takes_self=True))
 
     def get_alias(self, address: EmailStr) -> AliasModel:
         try:
@@ -177,6 +179,7 @@ class AliasManager:
             active=alias_create.active,
         )
         self.db.add(model)
+        self.sogo.update_static_view()
 
         return model
 
@@ -201,11 +204,14 @@ class AliasManager:
                     )
                 )
 
+        self.sogo.update_static_view()
+
         return alias
 
     def delete_alias(self, address: AliasStr) -> None:
         self.db.execute(delete(AliasModel).where(AliasModel.address == address))
         self.db.execute(delete(SenderAclModel).where(SenderAclModel.send_as == address))
+        self.sogo.update_static_view()
 
     def _validate_address(self, address: AliasStr) -> AliasStr:
         local_part, domain = address.split("@")

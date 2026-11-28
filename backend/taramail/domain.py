@@ -37,6 +37,7 @@ from taramail.models import (
     SpamaliasModel,
 )
 from taramail.schemas import DomainStr
+from taramail.sogo import Sogo
 from taramail.store import Store
 from taramail.units import (
     gibi,
@@ -133,6 +134,7 @@ class DomainManager:
         lambda self: DKIMManager(self.store),
         takes_self=True,
     ))
+    sogo: Sogo = field(default=Factory(lambda self: Sogo(self.db), takes_self=True))
 
     def get_origin_domain(self, domain: DomainStr) -> str:
         try:
@@ -294,6 +296,8 @@ class DomainManager:
         self.db.execute(delete(Quota2ReplicaModel).where(Quota2ReplicaModel.username.like(f"%@{domain}")))
         self.db.execute(delete(SpamaliasModel).where(SpamaliasModel.address.like(f"%@{domain}")))
         self.db.execute(delete(BccMapsModel).where(BccMapsModel.local_dest == domain))
+        # Deleted aliases and alias domains may belong to mailboxes in other domains.
+        self.sogo.update_static_view()
 
         self.store.hdel("DOMAIN_MAP", domain)
         self.store.hdel("RL_VALUE", domain)

@@ -18,9 +18,9 @@ from taramail.transport import TransportManager
 
 
 @pytest.fixture
-def alias_manager(db_session, domain_manager):
+def alias_manager(db_session, domain_manager, sogo):
     """Alias manager fixture."""
-    return AliasManager(db_session, domain_manager)
+    return AliasManager(db_session, domain_manager, sogo)
 
 
 @pytest.fixture
@@ -36,10 +36,10 @@ def dkim_manager(redis_store):
 
 
 @pytest.fixture
-def domain_manager(db_session, redis_store):
+def domain_manager(db_session, redis_store, sogo):
     """Domain manager fixture."""
     dockerapi = Mock()
-    return DomainManager(db_session, redis_store, dockerapi)
+    return DomainManager(db_session, redis_store, dockerapi, sogo=sogo)
 
 
 @pytest.fixture

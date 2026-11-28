@@ -1,5 +1,6 @@
 import re
 from datetime import datetime as dt
+from typing import Literal
 
 from attrs import Factory, define, field
 from pydantic import (
@@ -46,6 +47,9 @@ from taramail.schemas import DomainStr
 from taramail.sogo import Sogo
 from taramail.store import Store
 
+QuarantineNotification = Literal["never", "hourly", "daily", "weekly"]
+QuarantineCategory = Literal["add_header", "reject", "all"]
+
 
 class MailboxError(Exception):
     """Base exception for mailbox errors."""
@@ -71,8 +75,8 @@ class MailboxCreate(BaseModel):
     password2: str
     name: str = ""
     quota: int | None = None
-    quarantine_notification: str = "hourly"
-    quarantine_category: str = "reject"
+    quarantine_notification: QuarantineNotification = "hourly"
+    quarantine_category: QuarantineCategory = "reject"
     active: bool = True
     force_pw_update: bool = False
     tls_enforce_in: bool = False
@@ -121,8 +125,8 @@ class MailboxDetails(BaseModel):
     quota: int
     quota_used: int
     messages: int
-    quarantine_notification: str
-    quarantine_category: str
+    quarantine_notification: QuarantineNotification
+    quarantine_category: QuarantineCategory
     force_pw_update: bool
     tls_enforce_in: bool
     tls_enforce_out: bool
@@ -146,8 +150,8 @@ class MailboxUpdate(BaseModel):
     password2: str | None = None
     name: str | None = None
     quota: int | None = None
-    quarantine_notification: str | None = None
-    quarantine_category: str | None = None
+    quarantine_notification: QuarantineNotification | None = None
+    quarantine_category: QuarantineCategory | None = None
     active: bool | None = None
     force_pw_update: bool | None = None
     tls_enforce_in: bool | None = None
