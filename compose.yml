@@ -67,6 +67,8 @@ services:
       - ./clamd/clamd.conf:/etc/clamav/clamd.conf:ro,Z
       - ./clamd/freshclam.conf:/etc/clamav/freshclam.conf:ro,Z
       - clamd-vol-1:/var/lib/clamav
+    environment:
+      - FRESHCLAM_CHECKS=6
     networks:
       default:
         aliases:
