@@ -255,11 +255,11 @@ services:
       - mysql-vol-1:/var/lib/mysql/
       - mysql-socket-vol-1:/run/mysqld/
     environment:
-      - MYSQL_ROOT_PASSWORD=${DBROOT}
-      - MYSQL_DATABASE=${DBNAME}
-      - MYSQL_USER=${DBUSER}
-      - MYSQL_PASSWORD=${DBPASS}
-      - MYSQL_INITDB_SKIP_TZINFO=1
+      - MARIADB_ROOT_PASSWORD=${DBROOT}
+      - MARIADB_DATABASE=${DBNAME}
+      - MARIADB_USER=${DBUSER}
+      - MARIADB_PASSWORD=${DBPASS}
+      - MARIADB_INITDB_SKIP_TZINFO=1
     networks:
       default:
         aliases:
