@@ -207,23 +207,14 @@ services:
     restart: always
     labels:
       ofelia.enabled: "true"
-      ofelia.job-exec.dovecot_imapsync_runner.schedule: "@every 1m"
-      ofelia.job-exec.dovecot_imapsync_runner.no-overlap: "true"
-      ofelia.job-exec.dovecot_imapsync_runner.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu nobody /usr/local/bin/imapsync_runner.pl || exit 0\""
       ofelia.job-exec.dovecot_trim_logs.schedule: "@every 1m"
       ofelia.job-exec.dovecot_trim_logs.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu vmail /usr/local/bin/trim_logs.sh || exit 0\""
-      ofelia.job-exec.dovecot_quarantine.schedule: "@every 20m"
-      ofelia.job-exec.dovecot_quarantine.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu vmail /usr/local/bin/quarantine_notify.py || exit 0\""
-      ofelia.job-exec.dovecot_clean_q_aged.schedule: "@every 24h"
-      ofelia.job-exec.dovecot_clean_q_aged.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu vmail /usr/local/bin/clean_q_aged.sh || exit 0\""
       ofelia.job-exec.dovecot_maildir_gc.schedule: "@every 30m"
       ofelia.job-exec.dovecot_maildir_gc.command: "/bin/bash -c \"source /source_env.sh ; /usr/local/bin/gosu vmail /usr/local/bin/maildir_gc.sh\""
       ofelia.job-exec.dovecot_sarules.schedule: "@every 24h"
       ofelia.job-exec.dovecot_sarules.command: "/bin/bash -c \"/usr/local/bin/sa-rules.sh\""
       ofelia.job-exec.dovecot_fts.schedule: "@every 24h"
       ofelia.job-exec.dovecot_fts.command: "/bin/bash -c \"/usr/local/bin/gosu vmail /usr/local/bin/optimize-fts.sh\""
-      ofelia.job-exec.dovecot_repl_health.schedule: "@every 5m"
-      ofelia.job-exec.dovecot_repl_health.command: "/bin/bash -c \"/usr/local/bin/gosu vmail /usr/local/bin/repl_health.sh\""
     cap_add:
       - NET_BIND_SERVICE
     dns:
