@@ -1,6 +1,7 @@
 import ipaddress
 import logging
 import re
+from contextlib import suppress
 from typing import Literal
 
 from attrs import define
@@ -10,6 +11,14 @@ from taramail.spf import SPFResolver
 from taramail.store import Store
 
 logger = logging.getLogger(__name__)
+
+
+def canonical_host(host: str) -> str:
+    """Return the host with IPv6 addresses compressed, as rspamd formats them."""
+    address, sep, prefix = host.partition("/")
+    with suppress(ValueError):
+        address = str(ipaddress.IPv6Address(address))
+    return f"{address}{sep}{prefix}"
 
 
 class ForwardingHostError(Exception):
@@ -81,7 +90,7 @@ class ForwardingHostManager:
         source = forwarding_host_create.hostname
 
         # Determine if this is an IP address or hostname
-        hosts = self._resolve_host(host)
+        hosts = list(dict.fromkeys(map(canonical_host, self._resolve_host(host))))
 
         if not hosts:
             raise ForwardingHostValidationError(f"Invalid host: {host}")

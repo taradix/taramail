@@ -178,3 +178,19 @@ def test_delete_forwarding_host_cleans_keep_spam(forwarding_host_manager):
     forwarding_host_manager.add_forwarding_host(create2)
     details = forwarding_host_manager.get_forwarding_host_details("10.0.0.1")
     assert details.keep_spam == "no"
+
+
+def test_add_forwarding_host_ipv6_canonical(forwarding_host_manager):
+    """Adding a non-canonical IPv6 forwarding host should store it compressed."""
+    create = ForwardingHostCreate(hostname="2001:DB8:0:0::1/128")
+    result = forwarding_host_manager.add_forwarding_host(create)
+    assert result == ["2001:db8::1/128"]
+
+
+def test_add_forwarding_host_ipv6_spf_redirect(forwarding_host_manager, fake_resolver):
+    """IPv6 hosts from an SPF redirect should be stored compressed and deduplicated."""
+    fake_resolver.txt_records["example.com"] = ["v=spf1 redirect=_spf.example.com"]
+    fake_resolver.txt_records["_spf.example.com"] = ["v=spf1 ip6:2001:db8::1 ip6:2001:0db8::1 -all"]
+    create = ForwardingHostCreate(hostname="example.com")
+    result = forwarding_host_manager.add_forwarding_host(create)
+    assert result == ["2001:db8::1"]
