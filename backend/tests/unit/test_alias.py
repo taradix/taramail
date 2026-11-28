@@ -5,6 +5,7 @@ from hamcrest import (
     assert_that,
     has_properties,
 )
+from sqlalchemy import select
 
 from taramail.alias import (
     AliasAlreadyExistsError,
@@ -18,6 +19,8 @@ from taramail.domain import (
     DomainNotFoundError,
     DomainUpdate,
 )
+from taramail.mailbox import MailboxCreate
+from taramail.models import SogoStaticView
 
 
 @pytest.fixture
@@ -172,3 +175,26 @@ def test_alias_manager_delete_alias(domain, alias_manager, unique):
     alias_manager.delete_alias(address)
     with pytest.raises(AliasNotFoundError):
         alias_manager.get_alias_details(address)
+
+
+def test_alias_manager_sogo_static_view(domain, alias_manager, mailbox_manager, unique):
+    """Creating and deleting an alias should refresh the aliases in the SOGo static view."""
+    password = unique("password")
+    mailbox = mailbox_manager.create_mailbox(MailboxCreate(
+        local_part=unique("text"),
+        domain=domain,
+        password=password,
+        password2=password,
+    ))
+    address = unique("email", domain=domain)
+
+    def get_aliases():
+        return alias_manager.db.scalar(
+            select(SogoStaticView.aliases).where(SogoStaticView.c_uid == mailbox.username)
+        )
+
+    alias_manager.create_alias(AliasCreate(address=address, goto=mailbox.username))
+    assert address in get_aliases()
+
+    alias_manager.delete_alias(address)
+    assert address not in get_aliases()

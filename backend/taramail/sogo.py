@@ -54,6 +54,8 @@ class Sogo:
     default_password: str = "{SSHA256}A123A123A321A321A321B321B321B123B123B321B432F123E321123123321321"  # noqa: S105
 
     def update_static_view(self, mailbox: str | None = None) -> None:
+        # The view is rebuilt from the database, so pending changes must be visible.
+        self.db.flush()
 
         # Conditional password logic
         password_expr = case(

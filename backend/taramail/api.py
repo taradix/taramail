@@ -148,8 +148,8 @@ env.filters["regex_replace"] = lambda s, p, r: re.sub(p, r, s)
 templates = Jinja2Templates(env=env)
 
 
-def get_alias_manager(db: DbDep, domain_manager: DomainManagerDep):
-    return AliasManager(db, domain_manager)
+def get_alias_manager(db: DbDep, domain_manager: DomainManagerDep, sogo: SogoDep):
+    return AliasManager(db, domain_manager, sogo)
 
 AliasManagerDep = Annotated[AliasManager, Depends(get_alias_manager)]
 
@@ -166,8 +166,8 @@ def get_dkim_manager(store: StoreDep):
 
 DKIMManagerDep = Annotated[DKIMManager, Depends(get_dkim_manager)]
 
-def get_domain_manager(db: DbDep, store: StoreDep):
-    return DomainManager(db, store)
+def get_domain_manager(db: DbDep, store: StoreDep, sogo: SogoDep):
+    return DomainManager(db, store, sogo=sogo)
 
 DomainManagerDep = Annotated[DomainManager, Depends(get_domain_manager)]
 
@@ -503,7 +503,7 @@ def get_sogo_auth(credentials: Annotated[HTTPBasicCredentials | None, Depends(se
         original_uri = request.headers.get("X-Original-URI", "")
         if re.match(r"^(\/SOGo|)\/dav.*", original_uri):
             service = "dav"
-        elif re.match(r"/^(\/SOGo|)\/Microsoft-Server-ActiveSync.*/", original_uri):
+        elif re.match(r"^(/SOGo|)/Microsoft-Server-ActiveSync", original_uri):
             service = "eas"
         else:
             service = "api"
