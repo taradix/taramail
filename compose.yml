@@ -450,17 +450,13 @@ services:
   redis:
     image: redis:8.12.0-alpine
     volumes:
-      - ./redis/docker-entrypoint.sh:/docker-entrypoint.sh:Z
       - redis-vol-1:/data/
-    environment:
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
     networks:
       default:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.249
         aliases:
           - taramail-redis
-    command: redis-server /data/redis.conf
-    entrypoint: /docker-entrypoint.sh
+    command: [ redis-server, --requirepass, "${REDIS_PASSWORD}", --user, quota_notify, "on", nopass, "~QW_*", "-@all", +get, +hget, +ping ]
     restart: always
     sysctls:
       - net.core.somaxconn=4096
