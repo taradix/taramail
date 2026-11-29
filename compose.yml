@@ -556,7 +556,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   unbound:
-    image: alpinelinux/unbound:latest@sha256:b6d8bfac6a327304175454c32e689ee66e699ec32caa44376202e13eac6b06c8
+    image: alpinelinux/unbound:latest@sha256:0e9b0f32430f92bbc71af89aa900e97737b113fb29b9ba2f22cecd8d40a7ab41
     volumes:
       - ./unbound/unbound.conf:/etc/unbound/unbound.conf:ro,Z
     networks:
