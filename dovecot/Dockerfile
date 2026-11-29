@@ -27,59 +27,13 @@ RUN addgroup -g 5000 vmail \
   jq \
   lua \
   lua-cjson \
-  lua-socket \
   lua-sql-mysql \
   lua5.3-sql-mysql \
   icu-data-full \
   mariadb-connector-c \
   gcompat \
   mariadb-client \
-  perl \
-  perl-ntlm \
-  perl-cgi \
-  perl-crypt-openssl-rsa \
-  perl-utils \
-  perl-crypt-ssleay \
-  perl-data-uniqid \
-  perl-dbd-mysql \
-  perl-dbi \
-  perl-digest-hmac \
-  perl-dist-checkconflicts \
-  perl-encode-imaputf7 \
-  perl-file-copy-recursive \
-  perl-file-tail \
-  perl-io-socket-inet6 \
-  perl-io-gzip \
-  perl-io-socket-ssl \
-  perl-io-tee \
-  perl-ipc-run \
-  perl-json-webtoken \
-  perl-mail-imapclient \
-  perl-module-implementation \
-  perl-module-scandeps \
-  perl-net-ssleay \
-  perl-package-stash \
-  perl-package-stash-xs \
-  perl-par-packer \
-  perl-parse-recdescent \
-  perl-lockfile-simple \
   libproc2 \
-  perl-readonly \
-  perl-regexp-common \
-  perl-sys-meminfo \
-  perl-term-readkey \
-  perl-test-deep \
-  perl-test-fatal \
-  perl-test-mockobject \
-  perl-test-mock-guard \
-  perl-test-pod \
-  perl-test-requires \
-  perl-test-simple \
-  perl-test-warn \
-  perl-try-tiny \
-  perl-unicode-string \
-  perl-proc-processtable \
-  perl-app-cpanminus \
   procps \
   python3 \
   py3-mysqlclient \
@@ -119,14 +73,9 @@ COPY report-spam.sieve \
   rspamd-pipe-spam \
   /usr/lib/dovecot/sieve/
 COPY trim_logs.sh \
-  clean_q_aged.sh \
-  imapsync \
-  imapsync_runner.pl \
   sa-rules.sh \
   maildir_gc.sh \
-  quarantine_notify.py \
   quota_notify.py \
-  repl_health.sh \
   optimize-fts.sh \
   /usr/local/bin/
 COPY stop-supervisor.sh \
