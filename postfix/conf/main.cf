@@ -92,8 +92,7 @@ postscreen_cache_cleanup_interval = 24h
 # Postscreen access control
 postscreen_access_list = permit_mynetworks,
   cidr:/opt/postfix/conf/custom_postscreen_whitelist.cidr,
-  cidr:/opt/postfix/conf/postscreen_access.cidr,
-  tcp:127.0.0.1:10027
+  cidr:/opt/postfix/conf/postscreen_access.cidr
 
 # DNSBL configuration
 postscreen_dnsbl_action = enforce
