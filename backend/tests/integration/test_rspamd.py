@@ -165,3 +165,39 @@ def test_rspamd_forwarding_host_pass_all(clamd_service, rspamd_service, redis_st
 
     assert ("WHITELISTED_FWD_HOST" in result) is expected
     assert ("CLAM_MACRO_UNAUTH" in result) is expected
+
+
+@pytest.mark.parametrize(
+    "sender_ip, expected",
+    [
+        ("203.0.113.5", "no action"),  # Keep-spam forwarding host behind the relay.
+        ("203.0.113.6", "add header"),  # Other sender behind the relay.
+    ],
+)
+def test_rspamd_keep_spam_behind_external_relay(rspamd_service, redis_store, sender_ip, expected):
+    """KEEP_SPAM matches the sender's IP, not the relay's."""
+    redis_store.hset("KEEP_SPAM", "203.0.113.5", "1")
+    email = dedent(f"""\
+        Received: from sender.example (sender.example [{sender_ip}])
+        \tby relay.example (Postfix) with ESMTP id 4ABC;
+        \tMon, 1 Jan 2024 00:00:00 +0000
+        To: null@localhost
+        From: test@example.com
+
+        Empty
+    """)
+    settings = '{"actions": {"reject": -100, "add header": -200, "greylist": null}}'
+    http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+
+    def action(_http_session=http_session):
+        response = _http_session.post(
+            "/checkv2",
+            data=email,
+            headers={"IP": "192.0.2.1", "Helo": "relay.example", "Settings": settings},
+        )
+        return response.json()["action"]
+
+    try:
+        assert retry(calling(action)).until(instance_of(str)) == expected
+    finally:
+        redis_store.hdel("KEEP_SPAM", "203.0.113.5")

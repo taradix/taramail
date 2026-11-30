@@ -111,7 +111,8 @@ rspamd_config:register_symbol({
       rspamd_logger.infox(rspamd_config, "cannot check keep_spam redis map")
     end
   end,
-  priority = 19
+  -- Below EXTERNAL_RELAY (11), which replaces the relay IP with the sender's.
+  priority = 10
 })
 
 rspamd_config:register_symbol({
