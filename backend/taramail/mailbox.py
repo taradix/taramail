@@ -1,6 +1,5 @@
 import re
 from datetime import datetime as dt
-from typing import Literal
 
 from attrs import Factory, define, field
 from pydantic import (
@@ -30,7 +29,6 @@ from taramail.models import (
     FilterconfModel,
     ImapsyncModel,
     MailboxModel,
-    QuarantineModel,
     Quota2Model,
     Quota2ReplicaModel,
     SaslLogModel,
@@ -46,9 +44,6 @@ from taramail.password import (
 from taramail.schemas import DomainStr
 from taramail.sogo import Sogo
 from taramail.store import Store
-
-QuarantineNotification = Literal["never", "hourly", "daily", "weekly"]
-QuarantineCategory = Literal["add_header", "reject", "all"]
 
 
 class MailboxError(Exception):
@@ -75,8 +70,6 @@ class MailboxCreate(BaseModel):
     password2: str
     name: str = ""
     quota: int | None = None
-    quarantine_notification: QuarantineNotification = "hourly"
-    quarantine_category: QuarantineCategory = "reject"
     active: bool = True
     force_pw_update: bool = False
     tls_enforce_in: bool = False
@@ -96,10 +89,6 @@ class MailboxCreate(BaseModel):
     acl_eas_reset: bool = True
     acl_sogo_profile_reset: bool = False
     acl_pushover: bool = True
-    acl_quarantine: bool = True
-    acl_quarantine_attachments: bool = True
-    acl_quarantine_notification: bool = True
-    acl_quarantine_category: bool = True
 
     @field_validator("local_part", mode="before")
     @classmethod
@@ -125,8 +114,6 @@ class MailboxDetails(BaseModel):
     quota: int
     quota_used: int
     messages: int
-    quarantine_notification: QuarantineNotification
-    quarantine_category: QuarantineCategory
     force_pw_update: bool
     tls_enforce_in: bool
     tls_enforce_out: bool
@@ -150,8 +137,6 @@ class MailboxUpdate(BaseModel):
     password2: str | None = None
     name: str | None = None
     quota: int | None = None
-    quarantine_notification: QuarantineNotification | None = None
-    quarantine_category: QuarantineCategory | None = None
     active: bool | None = None
     force_pw_update: bool | None = None
     tls_enforce_in: bool | None = None
@@ -207,8 +192,6 @@ class MailboxManager:
             quota=mailbox.quota,
             quota_used=quota2.bytes,
             messages=quota2.messages,
-            quarantine_notification=attributes.quarantine_notification,
-            quarantine_category=attributes.quarantine_category,
             force_pw_update=attributes.force_pw_update,
             tls_enforce_in=attributes.tls_enforce_in,
             tls_enforce_out=attributes.tls_enforce_out,
@@ -296,10 +279,6 @@ class MailboxManager:
             eas_reset=mailbox_create.acl_eas_reset,
             sogo_profile_reset=mailbox_create.acl_sogo_profile_reset,
             pushover=mailbox_create.acl_pushover,
-            quarantine=mailbox_create.acl_quarantine,
-            quarantine_attachments=mailbox_create.acl_quarantine_attachments,
-            quarantine_notification=mailbox_create.acl_quarantine_notification,
-            quarantine_category=mailbox_create.acl_quarantine_category,
         )
         user_attributes = UserAttributesModel(
             username=username,
@@ -312,8 +291,6 @@ class MailboxManager:
             smtp_access=mailbox_create.smtp_access,
             sieve_access=mailbox_create.sieve_access,
             relayhost=mailbox_create.relayhost,
-            quarantine_notification=mailbox_create.quarantine_notification,
-            quarantine_category=mailbox_create.quarantine_category,
         )
         self.db.add_all([
             mailbox,
@@ -398,7 +375,6 @@ class MailboxManager:
     def delete_mailbox(self, username: EmailStr) -> None:
         self.db.execute(delete(AliasModel).where(AliasModel.goto == username))
         # self.db.execute(delete(PushoverModel).where(PushoverModel.username == username))
-        self.db.execute(delete(QuarantineModel).where(QuarantineModel.rcpt == username))
         self.db.execute(delete(Quota2Model).where(Quota2Model.username == username))
         self.db.execute(delete(Quota2ReplicaModel).where(Quota2ReplicaModel.username == username))
         self.db.execute(delete(MailboxModel).where(MailboxModel.username == username))
