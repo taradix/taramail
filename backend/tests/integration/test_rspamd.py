@@ -1,11 +1,16 @@
 """Integration tests for the rspamd service."""
 
+from email.message import EmailMessage
+from pathlib import Path
 from textwrap import dedent
 
 import pytest
 from hamcrest import (
+    assert_that,
     equal_to,
+    has_key,
     instance_of,
+    not_,
 )
 from pytest_xdocker.retry import (
     calling,
@@ -98,3 +103,29 @@ def test_rspamd_external_relay_no_reject(rspamd_service, client_ip, expected):
         return response.json()["action"]
 
     assert retry(calling(action)).until(instance_of(str)) == expected
+
+
+def test_rspamd_office_macro(clamd_service, rspamd_service):
+    """An Office macro should score CLAM_MACRO_UNAUTH, not CLAM_VIRUS."""
+    message = EmailMessage()
+    message["To"] = "null@localhost"
+    message["From"] = "sender@example.com"
+    message.set_content("See attached")
+    # Harmless MsgBox "Hello World" macro from XlsxWriter's examples.
+    macro = (Path(__file__).parent / "vbaProject.bin").read_bytes()
+    message.add_attachment(macro, "application", "vnd.ms-office", filename="vbaProject.bin")
+    http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+    # Once greylisted, retries would short-circuit before the antivirus scan.
+    http_session.headers["Settings"] = '{"symbols_disabled": ["GREYLIST_CHECK", "GREYLIST_SAVE"]}'
+
+    def symbols(headers=None, _http_session=http_session):
+        response = _http_session.post("/checkv2", data=message.as_bytes(), headers=headers)
+        return response.json()["symbols"]
+
+    # The composite consumes CLAM_VIRUS_MACRO, so only CLAM_MACRO_UNAUTH remains.
+    unauth = retry(calling(symbols)).until(has_key("CLAM_MACRO_UNAUTH"))
+    assert_that(unauth, not_(has_key("CLAM_VIRUS")))
+
+    auth = symbols({"User": "user@localhost"})
+    assert_that(auth, has_key("CLAM_VIRUS_MACRO"))
+    assert_that(auth, not_(has_key("CLAM_MACRO_UNAUTH")))
