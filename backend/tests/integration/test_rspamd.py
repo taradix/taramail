@@ -170,6 +170,43 @@ def test_rspamd_forwarding_host_pass_all(clamd_service, rspamd_service, redis_st
 @pytest.mark.parametrize(
     "sender_ip, expected",
     [
+        ("203.0.113.9", True),  # Forwarding host behind the relay.
+        ("203.0.113.10", False),  # Other sender behind the relay.
+    ],
+)
+def test_rspamd_forwarding_host_behind_external_relay(rspamd_service, redis_store, sender_ip, expected):
+    """WHITELISTED_FWD_HOST matches the sender's IP, not the relay's."""
+    redis_store.hset("WHITELISTED_FWD_HOST", "203.0.113.9", "forwarder.example")
+    email = dedent(f"""\
+        Received: from sender.example (sender.example [{sender_ip}])
+        \tby relay.example (Postfix) with ESMTP id 4ABC;
+        \tMon, 1 Jan 2024 00:00:00 +0000
+        To: null@localhost
+        From: test@example.com
+
+        Empty
+    """)
+    http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+
+    def symbols(_http_session=http_session):
+        response = _http_session.post(
+            "/checkv2",
+            data=email,
+            headers={"IP": "192.0.2.1", "Helo": "relay.example"},
+        )
+        return response.json()["symbols"]
+
+    try:
+        result = retry(calling(symbols)).until(instance_of(dict))
+    finally:
+        redis_store.hdel("WHITELISTED_FWD_HOST", "203.0.113.9")
+
+    assert ("WHITELISTED_FWD_HOST" in result) is expected
+
+
+@pytest.mark.parametrize(
+    "sender_ip, expected",
+    [
         ("203.0.113.5", "no action"),  # Keep-spam forwarding host behind the relay.
         ("203.0.113.6", "add header"),  # Other sender behind the relay.
     ],
