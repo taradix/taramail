@@ -1,6 +1,4 @@
 conf/custom_postscreen_whitelist.cidr
 conf/custom_transport.pcre
 conf/extra.cf
-conf/sni.map
-conf/sni.map.db
 conf/sql

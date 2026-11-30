@@ -46,9 +46,6 @@ smtpd_tls_key_file = /etc/letsencrypt/live/privkey.pem
 smtp_tls_cert_file = /etc/letsencrypt/live/fullchain.pem
 smtp_tls_key_file = /etc/letsencrypt/live/privkey.pem
 
-# SNI support
-tls_server_sni_maps = hash:/opt/postfix/conf/sni.map
-
 # TLS protocols and ciphers
 smtp_tls_protocols = >=TLSv1.2
 lmtp_tls_protocols = >=TLSv1.2
