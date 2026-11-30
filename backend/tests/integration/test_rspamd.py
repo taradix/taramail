@@ -115,6 +115,8 @@ def test_rspamd_office_macro(clamd_service, rspamd_service):
     macro = (Path(__file__).parent / "vbaProject.bin").read_bytes()
     message.add_attachment(macro, "application", "vnd.ms-office", filename="vbaProject.bin")
     http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+    # Once greylisted, retries would short-circuit before the antivirus scan.
+    http_session.headers["Settings"] = '{"symbols_disabled": ["GREYLIST_CHECK", "GREYLIST_SAVE"]}'
 
     def symbols(headers=None, _http_session=http_session):
         response = _http_session.post("/checkv2", data=message.as_bytes(), headers=headers)
