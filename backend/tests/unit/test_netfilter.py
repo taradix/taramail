@@ -1,6 +1,7 @@
 """Unit tests for the netfilter module."""
 
-from unittest.mock import ANY, AsyncMock, Mock, patch
+import time
+from unittest.mock import ANY, AsyncMock, Mock, call, patch
 
 import pytest
 from hamcrest import (
@@ -420,3 +421,178 @@ def test_main_help(stdout):
         main(["--help"])
 
     assert "usage" in stdout.write.call_args[0][0]
+
+
+@pytest.mark.parametrize(
+    "message, expected",
+    [
+        (
+            "imap-login: Login aborted: Logged out (auth failed, 1 attempts in 2 secs) (auth_failed):"
+            " user=<nobody@example.com>, method=PLAIN, rip=1.2.3.4, lip=5.6.7.8, TLS, session=<NQ_OJIFh+tisFgEI>",
+            "1.2.3.4",
+        ),
+        (
+            "pop3-login: Login aborted: Connection closed (auth failed, 3 attempts in 9 secs) (auth_failed):"
+            " user=<nobody@example.com>, method=PLAIN, rip=2001:db8::1, lip=2001:db8::2, session=<x>",
+            "2001:db8::1",
+        ),
+        (
+            "imap-login: Login aborted: Logged out (auth failed, 1 attempts in 6 secs) (auth_failed):"
+            " user=<x@y, method=PLAIN, rip=9.9.9.9, lip=1.1.1.1, >, method=PLAIN, rip=1.2.3.4, lip=5.6.7.8,"
+            " TLS, session=<duL3JIFhBtmsFgEI>",
+            "1.2.3.4",
+        ),
+        (
+            "warning: unknown[1.2.3.4]: SASL PLAIN authentication failed: (reason unavailable),"
+            " sasl_username=nobody@example.com",
+            "1.2.3.4",
+        ),
+        (
+            "warning: unknown[1.2.3.4]: SASL PLAIN authentication failed: (reason unavailable),"
+            " sasl_username=x warning: unknown[9.9.9.9]: SASL PLAIN authentication failed: y",
+            "1.2.3.4",
+        ),
+        (
+            "[56]: SOGoRootPage Login from '1.2.3.4' for user 'nobody@example.com' might not have worked"
+            " - password policy: 65535  grace: -1  expire: -1  bound: 0",
+            "1.2.3.4",
+        ),
+        (
+            "[56]: SOGoRootPage Login from '9.9.9.9, 1.2.3.4' for user 'nobody@example.com' might not have worked"
+            " - password policy: 65535  grace: -1  expire: -1  bound: 0",
+            "1.2.3.4",
+        ),
+    ],
+)
+def test_netfilter_service_match(message, expected):
+    """Matching a failed login should return the address the server logged, not one in client text."""
+    result = NetfilterService(None, None).match(message)
+    assert result[1] == expected
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "auth-worker(nobody@example.com,1.2.3.4)<111><NQ_OJIFh+tisFgEI>: request [1]: lua: Password mismatch"
+        " (SHA1 of given password: a4b48a) - trying the next passdb",
+        "warning: unknown[1.2.3.4]: SASL LOGIN authentication failed: Connection lost to authentication server",
+        "imap-login: Login aborted: Connection closed (no auth attempts in 0 secs) (no_auth_attempts):"
+        " user=<>, rip=1.2.3.4, lip=5.6.7.8, session=<x>",
+        "x: warning: unknown[1.2.3.4]: SASL PLAIN authentication failed: y",
+    ],
+)
+def test_netfilter_service_match_none(message):
+    """Lines that are not a failed login, or that only quote one, should not match."""
+    assert NetfilterService(None, None).match(message) is None
+
+
+def make_netfilter(store):
+    """Return a netfilter with mock tables."""
+    return Netfilter(store, Mock(enabled=True), Mock(enabled=True))
+
+
+async def test_netfilter_ban_once(redis_store):
+    """Attempts of a banned network should not ban it again nor extend the ban."""
+    netfilter = make_netfilter(redis_store)
+    for _ in range(netfilter.f2boptions["max_attempts"]):
+        await netfilter.ban("1.2.3.4")
+    expires = redis_store.hget("F2B_ACTIVE_BANS", "1.2.3.4/32")
+
+    await netfilter.ban("1.2.3.4")
+
+    netfilter.ipv4_tables.ban.assert_called_once_with("1.2.3.4/32")
+    assert redis_store.hget("F2B_ACTIVE_BANS", "1.2.3.4/32") == expires
+    redis_store.delete("F2B_ACTIVE_BANS")
+
+
+async def test_netfilter_autopurge_expired(redis_store):
+    """Autopurging should unban networks whose ban expired, whatever their attempts."""
+    netfilter = make_netfilter(redis_store)
+    redis_store.hset("F2B_ACTIVE_BANS", "1.2.3.4/32", 1)
+    netfilter.banned["1.2.3.4/32"] = 1
+    netfilter.banned["5.6.7.8/32"] = time.time() + 600
+
+    await netfilter.autopurge()
+
+    netfilter.ipv4_tables.unban.assert_called_once_with("1.2.3.4/32")
+    assert list(netfilter.banned) == ["5.6.7.8/32"]
+    assert redis_store.hget("F2B_ACTIVE_BANS", "1.2.3.4/32") is None
+
+
+async def test_netfilter_restore(redis_store):
+    """Restoring should apply the unexpired bans of Redis and drop the expired or invalid ones."""
+    netfilter = make_netfilter(redis_store)
+    future = round(time.time() + 600)
+    redis_store.hset("F2B_ACTIVE_BANS", "1.2.3.4/32", future)
+    redis_store.hset("F2B_ACTIVE_BANS", "2001:db8::/64", future)
+    redis_store.hset("F2B_ACTIVE_BANS", "5.6.7.8/32", 1)
+    redis_store.hset("F2B_ACTIVE_BANS", "invalid", future)
+
+    await netfilter.restore()
+
+    assert netfilter.banned == {"1.2.3.4/32": future, "2001:db8::/64": future}
+    netfilter.ipv4_tables.ban.assert_called_once_with("1.2.3.4/32")
+    netfilter.ipv6_tables.ban.assert_called_once_with("2001:db8::/64")
+    assert set(redis_store.hgetall("F2B_ACTIVE_BANS")) == {"1.2.3.4/32", "2001:db8::/64"}
+    redis_store.delete("F2B_ACTIVE_BANS")
+
+
+async def test_netfilter_clear_keeps_active_bans(redis_store):
+    """Clearing should remove the firewall rules but keep the active bans for the next start."""
+    netfilter = make_netfilter(redis_store)
+    redis_store.hset("F2B_ACTIVE_BANS", "1.2.3.4/32", round(time.time() + 600))
+
+    await netfilter.clear()
+
+    netfilter.ipv4_tables.clear.assert_called_once()
+    assert redis_store.hget("F2B_ACTIVE_BANS", "1.2.3.4/32")
+    redis_store.delete("F2B_ACTIVE_BANS")
+
+
+async def test_netfilter_chain_order_reapply(redis_store):
+    """Recreating the mail chain should apply the isolation rule, the bans and the blacklist again."""
+    netfilter = make_netfilter(redis_store)
+    netfilter.ipv4_tables.repair_chain_order.return_value = True
+    netfilter.ipv6_tables.repair_chain_order.return_value = False
+    netfilter.banned["1.2.3.4/32"] = time.time() + 600
+    netfilter.blacklist = {"5.6.7.8/32", "2001:db8::/64"}
+
+    await netfilter.chain_order()
+
+    netfilter.ipv4_tables.create_isolation_rule.assert_called_once()
+    netfilter.ipv4_tables.ban.assert_has_calls([call("1.2.3.4/32"), call("5.6.7.8/32")], any_order=True)
+    netfilter.ipv6_tables.ban.assert_not_called()
+
+
+def test_netfilter_tables_insert_mail_chains_disabled():
+    """Without filter chains, e.g. no ip6 filter table, inserting chains should not run nft."""
+    nft = Mock()
+    NetfilterTables("MAIL", "mail", "ip6", nft).insert_mail_chains()
+    nft.json_cmd.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "chain_handle, position, created",
+    [
+        ("handle", 2, False),
+        ("handle", -1, False),
+        (None, -1, True),
+    ],
+)
+def test_netfilter_tables_repair_chain_order(chain_handle, position, created):
+    """Repairing should move the jump back to the top, and create the mail chain when it is missing."""
+    tables = NetfilterTables("MAIL", "mail", "ip")
+    tables.chains["filter"]["input"] = "INPUT"
+    with (
+        patch.object(NetfilterTables, "get_chain_handle", return_value=chain_handle),
+        patch.object(NetfilterTables, "check", side_effect=[position, 0]),
+        patch.object(NetfilterTables, "get_rule_handles", return_value=["old"]),
+        patch.object(NetfilterTables, "add_chain") as add_chain,
+        patch.object(NetfilterTables, "delete_rule") as delete_rule,
+        patch.object(NetfilterTables, "insert_mail_rule") as insert_mail_rule,
+    ):
+        assert tables.repair_chain_order() is created
+
+    assert add_chain.called is created
+    delete_rule.assert_called_once_with("filter", "INPUT", "old")
+    insert_mail_rule.assert_called_once_with("INPUT")
