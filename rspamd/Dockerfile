@@ -3,7 +3,7 @@ FROM debian:${DEBIAN_RELEASE}-slim
 
 ARG DEBIAN_RELEASE
 ARG DEBIAN_FRONTEND=noninteractive
-ARG RSPAMD_VER=rspamd_3.14.2-1~e6f401a
+ARG RSPAMD_VER=rspamd_4.3.1-1~73b8fe1
 ENV LC_ALL=C
 
 RUN apt-get update && apt-get install -y \
