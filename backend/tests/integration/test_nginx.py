@@ -1,6 +1,8 @@
 """Integration tests for the nginx service."""
 
+import pytest
 from hamcrest import assert_that, ends_with, has_entries, has_properties, starts_with
+from requests import HTTPError
 
 from taramail.http import HTTPSession
 
@@ -23,4 +25,15 @@ def test_nginx_redirects_root_to_sogo(nginx_session):
     assert_that(response, has_properties(
         status_code=301,
         headers=has_entries(location=ends_with("/SOGo")),
+    ))
+
+
+def test_nginx_challenges_activesync_without_credentials(nginx_session):
+    """ActiveSync requests without credentials should get a Basic challenge, as Outlook mobile expects."""
+    with pytest.raises(HTTPError) as error:
+        nginx_session.post("/Microsoft-Server-ActiveSync", params={"Cmd": "Sync"})
+
+    assert_that(error.value.response, has_properties(
+        status_code=401,
+        headers=has_entries({"WWW-Authenticate": 'Basic realm="SOGo"'}),
     ))
