@@ -121,7 +121,15 @@ class NetfilterTables:
 
         return self
 
+    @property
+    def enabled(self):
+        """Whether the family has filter chains to hook into, e.g. there is no ip6 filter table without IPv6."""
+        return bool(self.chains["filter"]["input"] or self.chains["filter"]["forward"])
+
     def insert_mail_chains(self):
+        if not self.enabled:
+            return
+
         input_chain = self.chains["filter"]["input"]
         forward_chain = self.chains["filter"]["forward"]
 
@@ -162,38 +170,35 @@ class NetfilterTables:
 
         self.insert_rule("filter", chain, expr, comment=self.comment)
 
-    def check_chain_order(self):
-        error = False
+    def repair_chain_order(self):
+        """Move the jumps to the mail chain back to the top, return whether the mail chain had to be created."""
+        if not self.enabled:
+            return False
+
+        created = not self.get_chain_handle("filter", self.name)
+        if created:
+            logger.critical("Chain %(name)s is missing in %(family)s, creating it", {
+                "name": self.name,
+                "family": self.family,
+            })
+            self.add_chain(table="filter", name=self.name)
 
         for chain in ["input", "forward"]:
             position = self.check(chain)
-            if position is None:
+            if position in (None, 0):
                 continue
 
-            if position < 0:
-                logger.critical(
-                    "Target not found in %(family)s %(chain)s table, restarting container to fix it...",
-                    {
-                        "chain": chain,
-                        "family": self.family,
-                    },
-                )
-                error = True
+            chain_name = self.chains["filter"][chain]
+            logger.critical("Target is in position %(position)s in the %(family)s %(chain)s chain, moving it to the top", {
+                "position": position,
+                "family": self.family,
+                "chain": chain,
+            })
+            for handle in self.get_rule_handles("filter", chain_name, self.comment):
+                self.delete_rule("filter", chain_name, handle)
+            self.insert_mail_rule(chain_name)
 
-            elif position > 0:
-                logger.critical(
-                    "Target is in position %(position)s in the %(family)s %(chain)s table, restarting container to"
-                    " fix it...",
-                    {
-                        "chain": chain,
-                        "family": self.family,
-                        "position": position,
-                    },
-                )
-                error = True
-
-        if error:
-            raise NetfilterError("Chain order error, see critical logs")
+        return created
 
     def check(self, chain: str):
         chain_name = self.chains["filter"][chain]
@@ -460,7 +465,8 @@ class NetfilterTables:
             {"drop": "null"},
         ]
 
-        return self.insert_rule("filter", self.name, expr)
+        self.insert_rule("filter", self.name, expr)
+        return True
 
     def unban(self, ipaddr: str):
         kernel_ruleset = self.list_chain(table="filter", name=self.name)
@@ -490,7 +496,9 @@ class NetfilterTables:
             if current_rule_net == candidate_net:
                 rule_handle = obj["rule"]["handle"]
                 self.delete_rule("filter", self.name, rule_handle)
-                break
+                return True
+
+        return False
 
     def add_chain(self, **kwargs):
         return self.run_cmd({
@@ -602,6 +610,7 @@ class Netfilter:
     ipv4_tables = field()
     ipv6_tables = field()
     bans = field(factory=dict)
+    banned = field(factory=dict)
     blacklist = field(factory=set)
     whitelist = field(factory=set)
     lock = field(factory=asyncio.Lock)
@@ -637,6 +646,23 @@ class Netfilter:
         net_ban_time = max([ban_time, min([net_ban_time, max_ban_time])])
         return net_ban_time
 
+    def get_tables(self, net):
+        if type(ipaddress.ip_network(net, strict=False)) is ipaddress.IPv4Network:
+            return self.ipv4_tables
+        return self.ipv6_tables
+
+    def apply(self, net, unban=False):
+        """Add or remove the firewall rule of a network, the caller holds the lock."""
+        tables = self.get_tables(net)
+        if self.f2boptions["manage_external"] == 1 or not tables.enabled:
+            return False
+        return tables.unban(net) if unban else tables.ban(net)
+
+    def isolate(self):
+        """Drop traffic to Redis that does not come from the mail network, the caller holds the lock."""
+        if self.ipv4_tables.enabled:
+            self.ipv4_tables.create_isolation_rule("br-taramail", [6379])
+
     async def ban(self, address):
         max_attempts = self.f2boptions["max_attempts"]
         retry_window = self.f2boptions["retry_window"]
@@ -670,6 +696,10 @@ class Netfilter:
             (address + (netban_ipv4 if type(ip) is ipaddress.IPv4Address else netban_ipv6)), strict=False
         )
         net = str(net)
+        if net in self.banned:
+            # Log lines of connections from before the ban, or from behind a proxy.
+            return
+
         if net not in self.bans:
             self.bans[net] = {"attempts": 0, "last_attempt": 0, "ban_counter": 0}
 
@@ -681,7 +711,6 @@ class Netfilter:
         self.bans[net]["last_attempt"] = current_attempt
 
         if self.bans[net]["attempts"] >= max_attempts:
-            cur_time = round(time.time())
             net_ban_time = self.calc_net_ban_time(self.bans[net]["ban_counter"])
             logger.critical(
                 "Banning %(net)s for %(minutes)d minutes",
@@ -690,14 +719,12 @@ class Netfilter:
                     "minutes": net_ban_time / 60,
                 },
             )
-            if type(ip) is ipaddress.IPv4Address and self.f2boptions["manage_external"] != 1:
-                async with self.lock:
-                    self.ipv4_tables.ban(net)
-            elif self.f2boptions["manage_external"] != 1:
-                async with self.lock:
-                    self.ipv6_tables.ban(net)
-
-            self.store.hset("F2B_ACTIVE_BANS", net, cur_time + net_ban_time)
+            # Redis first, so a firewall rule never outlives its expiry.
+            expires = round(current_attempt + net_ban_time)
+            self.store.hset("F2B_ACTIVE_BANS", net, expires)
+            self.banned[net] = expires
+            async with self.lock:
+                self.apply(net)
         else:
             logger.warning(
                 "%(attempts)d more attempts in the next %(seconds)d seconds until %(net)s is banned",
@@ -709,7 +736,7 @@ class Netfilter:
             )
 
     async def unban(self, net):
-        if net not in self.bans:
+        if net not in self.banned:
             logger.info("%(net)s is not banned, skipping unban and deleting from queue (if any)", {"net": net})
             self.store.hdel("F2B_QUEUE_UNBAN", net)
             return
@@ -720,36 +747,42 @@ class Netfilter:
                 "net": net,
             },
         )
-        if type(ipaddress.ip_network(net)) is ipaddress.IPv4Network:
-            async with self.lock:
-                self.ipv4_tables.unban(net)
-        else:
-            async with self.lock:
-                self.ipv6_tables.unban(net)
+        async with self.lock:
+            self.apply(net, unban=True)
 
         self.store.hdel("F2B_ACTIVE_BANS", net)
         self.store.hdel("F2B_QUEUE_UNBAN", net)
-        if net in self.bans:
-            self.bans[net]["attempts"] = 0
-            self.bans[net]["ban_counter"] += 1
+        del self.banned[net]
+        counter = self.bans.setdefault(net, {"attempts": 0, "last_attempt": 0, "ban_counter": 0})
+        counter["attempts"] = 0
+        counter["ban_counter"] += 1
+
+    async def restore(self):
+        """Apply the unexpired bans of Redis again after a start, drop the expired ones."""
+        now = time.time()
+        for net, expires in list(self.store.hgetall("F2B_ACTIVE_BANS").items()):
+            try:
+                ipaddress.ip_network(net)
+                expires = float(expires)
+            except ValueError:
+                expires = 0
+
+            if expires <= now:
+                self.store.hdel("F2B_ACTIVE_BANS", net)
+                continue
+
+            self.banned[net] = expires
+            async with self.lock:
+                self.apply(net)
+
+        if self.banned:
+            logger.info("Restored %(count)d active bans", {"count": len(self.banned)})
 
     async def perm_ban(self, net, unban=False):
-        is_unbanned = False
-        is_banned = False
-        if type(ipaddress.ip_network(net, strict=False)) is ipaddress.IPv4Network:
-            async with self.lock:
-                if unban:
-                    is_unbanned = self.ipv4_tables.unban(net)
-                elif self.f2boptions["manage_external"] != 1:
-                    is_banned = self.ipv4_tables.ban(net)
-        else:
-            async with self.lock:
-                if unban:
-                    is_unbanned = self.ipv6_tables.unban(net)
-                elif self.f2boptions["manage_external"] != 1:
-                    is_banned = self.ipv6_tables.ban(net)
+        async with self.lock:
+            changed = self.apply(net, unban=unban)
 
-        if is_unbanned:
+        if changed and unban:
             self.store.hdel("F2B_PERM_BANS", net)
             logger.critical(
                 "Removed host/network %(net)s from blacklist",
@@ -757,7 +790,7 @@ class Netfilter:
                     "net": net,
                 },
             )
-        elif is_banned:
+        elif changed:
             self.store.hset("F2B_PERM_BANS", net, round(time.time()))
             logger.critical(
                 "Added host/network %(net)s to blacklist",
@@ -767,22 +800,28 @@ class Netfilter:
             )
 
     async def autopurge(self):
-        max_attempts = self.f2boptions["max_attempts"]
         queue_unban = self.store.hgetall("F2B_QUEUE_UNBAN")
         if queue_unban:
             for net in queue_unban:
                 await self.unban(str(net))
-        for net in self.bans.copy():
-            if self.bans[net]["attempts"] >= max_attempts:
-                net_ban_time = self.calc_net_ban_time(self.bans[net]["ban_counter"])
-                time_since_last_attempt = time.time() - self.bans[net]["last_attempt"]
-                if time_since_last_attempt > net_ban_time:
-                    await self.unban(net)
+
+        now = time.time()
+        for net, expires in list(self.banned.items()):
+            if expires <= now:
+                await self.unban(net)
 
     async def chain_order(self):
         async with self.lock:
-            self.ipv4_tables.check_chain_order()
-            self.ipv6_tables.check_chain_order()
+            for tables in [self.ipv4_tables, self.ipv6_tables]:
+                if not tables.repair_chain_order():
+                    continue
+
+                # The mail chain was recreated empty: isolation and bans are gone.
+                if tables is self.ipv4_tables:
+                    self.isolate()
+                for net in [*self.banned, *self.blacklist]:
+                    if self.get_tables(net) is tables:
+                        self.apply(net)
 
     async def update_blacklist(self):
         blacklist = set(self.store.hgetall("F2B_BLACKLIST"))
@@ -816,17 +855,15 @@ class Netfilter:
                 )
 
     async def clear(self):
-        logger.info("Clearing all bans")
-        for net in self.bans.copy():
-            await self.unban(net)
+        """Remove the firewall rules, the active bans stay in Redis and are restored on the next start."""
+        logger.info("Clearing all firewall rules")
         async with self.lock:
             self.ipv4_tables.clear()
             self.ipv6_tables.clear()
             try:
-                self.store.delete("F2B_ACTIVE_BANS")
                 self.store.delete("F2B_PERM_BANS")
             except Exception:
-                logger.exception("Error clearing store keys F2B_ACTIVE_BANS and F2B_PERM_BANS")
+                logger.exception("Error clearing store key F2B_PERM_BANS")
 
 
 @define
@@ -845,21 +882,33 @@ class NetfilterService:
 
     @property
     def f2bregex(self):
+        # Anchored to the line start so text that clients control (login names) cannot plant an address.
+        # Where client text comes first, the greedy match takes the last address, the one the server added.
         return {
-            1: "mail UI: Invalid password for .+ by ([0-9a-f\\.:]+)",
-            2: "Rspamd UI: Invalid password by ([0-9a-f\\.:]+)",
+            1: r"^mail UI: Invalid password for .+ by ([0-9a-f\.:]+)$",
+            2: r"^Rspamd UI: Invalid password by ([0-9a-f\.:]+)$",
             3: (
-                "warning: .*\\[([0-9a-f\\.:]+)\\]: SASL .+ authentication failed: (?!.*Connection lost to"
-                " authentication server).+"
+                r"^warning: [^\[\]\s]*\[([0-9a-f\.:]+)\]: SASL \S+ authentication failed:"
+                r" (?!Connection lost to authentication server)"
             ),
-            4: "warning: non-SMTP command from .*\\[([0-9a-f\\.:]+)]:.+",
-            5: "NOQUEUE: reject: RCPT from \\[([0-9a-f\\.:]+)].+Protocol error.+",
-            6: "-login: Disconnected.+ \\(auth failed, .+\\): user=.*, method=.+, rip=([0-9a-f\\.:]+),",
-            7: "-login: Aborted login.+ \\(auth failed .+\\): user=.+, rip=([0-9a-f\\.:]+), lip.+",
-            8: "-login: Aborted login.+ \\(tried to use disallowed .+\\): user=.+, rip=([0-9a-f\\.:]+), lip.+",
-            9: "SOGo.+ Login from '([0-9a-f\\.:]+)' for user .+ might not have worked",
-            10: '([0-9a-f\\.:]+) "GET \\/SOGo\\/.* HTTP.+" 403 .+',
+            4: r"^warning: non-SMTP command from [^\[\]\s]*\[([0-9a-f\.:]+)\]:.+",
+            5: r"^NOQUEUE: reject: RCPT from \[([0-9a-f\.:]+)].+Protocol error.+",
+            6: (
+                r"^[\w-]+-login: Login aborted: .+ \(auth failed, \d+ attempts in \d+ secs\) \(auth_failed\):"
+                r" user=<.*>, method=[^,]+, rip=([0-9a-f\.:]+), lip=[0-9a-f\.:]+,"
+            ),
+            7: (
+                r"^(?:\[\d+\]: )?SOGo\w* Login from '(?:[0-9a-f\.:]+, )*([0-9a-f\.:]+)' for user .+"
+                r" might not have worked"
+            ),
         }
+
+    def match(self, message):
+        """Return the rule id and the address of the first rule that matches the message, None otherwise."""
+        for rule_id, rule_regex in self.f2bregex.items():
+            if result := re.search(rule_regex, message):
+                return rule_id, result.group(1)
+        return None
 
     async def watch(self):
         logger.info("Watching Redis channel F2B_CHANNEL")
@@ -868,21 +917,18 @@ class NetfilterService:
         while not self.stop_event.is_set():
             try:
                 while True:
-                    if message := await self.queue.receive(timeout=60):
-                        for rule_id, rule_regex in self.f2bregex.items():
-                            if result := re.search(rule_regex, message):
-                                addr = result.group(1)
-                                if get_ip(addr):
-                                    logger.warning(
-                                        "%(addr)s matched rule id %(rule_id)s (%(data)s)",
-                                        {
-                                            "addr": addr,
-                                            "rule_id": rule_id,
-                                            "data": message,
-                                        },
-                                    )
-                                    await self.netfilter.ban(addr)
-                                    break
+                    if (message := await self.queue.receive(timeout=60)) and (match := self.match(message)):
+                        rule_id, addr = match
+                        if get_ip(addr):
+                            logger.warning(
+                                "%(addr)s matched rule id %(rule_id)s (%(data)s)",
+                                {
+                                    "addr": addr,
+                                    "rule_id": rule_id,
+                                    "data": message,
+                                },
+                            )
+                            await self.netfilter.ban(addr)
 
                     if self.stop_event.is_set():
                         break
@@ -897,8 +943,7 @@ class NetfilterService:
             try:
                 await self.netfilter.chain_order()
             except NetfilterError:
-                self.stop_event.set()
-                self.exit_code = 2
+                logger.exception("Chain order repair failed, retrying")
 
     async def snat4(self, snat_target, delay=10):
         while not self.stop_event.is_set():
@@ -967,7 +1012,8 @@ async def _main(argv=None):  # pragma: no cover
 
     netfilter.ipv4_tables.insert_mail_chains()
     netfilter.ipv6_tables.insert_mail_chains()
-    netfilter.ipv4_tables.create_isolation_rule("br-taramail", [6379])
+    netfilter.isolate()
+    await netfilter.restore()
 
     tasks = [
         asyncio.create_task(service.watch()),
