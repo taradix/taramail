@@ -105,8 +105,8 @@ def test_rspamd_external_relay_no_reject(rspamd_service, client_ip, expected):
     assert retry(calling(action)).until(instance_of(str)) == expected
 
 
-def test_rspamd_office_macro(clamd_service, rspamd_service):
-    """An Office macro should score CLAM_MACRO_UNAUTH, not CLAM_VIRUS."""
+def macro_message():
+    """Return a message with a harmless Office macro attached."""
     message = EmailMessage()
     message["To"] = "null@localhost"
     message["From"] = "sender@example.com"
@@ -114,6 +114,12 @@ def test_rspamd_office_macro(clamd_service, rspamd_service):
     # Harmless MsgBox "Hello World" macro from XlsxWriter's examples.
     macro = (Path(__file__).parent / "vbaProject.bin").read_bytes()
     message.add_attachment(macro, "application", "vnd.ms-office", filename="vbaProject.bin")
+    return message
+
+
+def test_rspamd_office_macro(clamd_service, rspamd_service):
+    """An Office macro should score CLAM_MACRO_UNAUTH, not CLAM_VIRUS."""
+    message = macro_message()
     http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
     # Once greylisted, retries would short-circuit before the antivirus scan,
     # and rspamd skips the scan once the message reaches the reject score.
@@ -132,3 +138,30 @@ def test_rspamd_office_macro(clamd_service, rspamd_service):
     auth = symbols({"User": "user@localhost"})
     assert_that(auth, has_key("CLAM_VIRUS_MACRO"))
     assert_that(auth, not_(has_key("CLAM_MACRO_UNAUTH")))
+
+
+@pytest.mark.parametrize(
+    "client_ip, expected",
+    [
+        ("203.0.113.9", True),  # Forwarding host: scanned past the reject score.
+        ("203.0.113.10", False),  # Other client: filters stop at the reject score.
+    ],
+)
+def test_rspamd_forwarding_host_pass_all(clamd_service, rspamd_service, redis_store, client_ip, expected):
+    """Mail from a forwarding host runs every filter, even past the reject score."""
+    redis_store.hset("WHITELISTED_FWD_HOST", "203.0.113.9", "forwarder.example")
+    message = macro_message()
+    http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+    http_session.headers["Settings"] = '{"symbols_disabled": ["GREYLIST_CHECK", "GREYLIST_SAVE"]}'
+
+    def symbols(_http_session=http_session):
+        response = _http_session.post("/checkv2", data=message.as_bytes(), headers={"IP": client_ip})
+        return response.json()["symbols"]
+
+    try:
+        result = retry(calling(symbols)).until(has_key("CLAM_MACRO_UNAUTH") if expected else instance_of(dict))
+    finally:
+        redis_store.hdel("WHITELISTED_FWD_HOST", "203.0.113.9")
+
+    assert ("WHITELISTED_FWD_HOST" in result) is expected
+    assert ("CLAM_MACRO_UNAUTH" in result) is expected
