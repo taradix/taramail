@@ -506,6 +506,5 @@ rspamd_config:register_symbol({
       rspamd_logger.infox(rspamd_config, "cannot check fwd_host redis map")
     end
   end,
-  -- Below EXTERNAL_RELAY (11), which replaces the relay IP with the sender's.
-  priority = 10
+  priority = 18
 })

@@ -39,6 +39,9 @@ rules {
   EXTERNAL_RELAY {
     strategy = "ip_map";
     ip_map = [$(printf '"%s",' ${EXTERNAL_RELAY_IPS//,/ })];
+    # Run before every prefilter in rspamd.local.lua, which go up to 20,
+    # so they all see the sender's IP.
+    priority = 21;
   }
 }
 EOF
