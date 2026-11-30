@@ -2,10 +2,8 @@
 
 import re
 from datetime import datetime as dt
-from typing import Any
 
 from sqlalchemy import (
-    JSON,
     TIMESTAMP,
     BigInteger,
     DateTime,
@@ -228,30 +226,6 @@ class MailboxModel(TimestampMixin, SQLModel):
         Index("mailbox_domain_local_part_key", domain, local_part, unique=True),
         Index("mailbox_kind_key", kind),
     )
-
-
-class QuarantineModel(SQLModel):
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    qid: Mapped[str] = mapped_column(String(30))
-    subject: Mapped[str | None] = mapped_column(String(500))
-    score: Mapped[float | None] = mapped_column()
-    ip: Mapped[str | None] = mapped_column(String(50))
-    action: Mapped[str] = mapped_column(String(20), server_default="unknown")
-    symbols: Mapped[dict[str, Any]] = mapped_column(JSON)
-    fuzzy_hashes: Mapped[dict[str, Any]] = mapped_column(JSON)
-    sender: Mapped[str] = mapped_column(String(255), server_default="unknown")
-    rcpt: Mapped[str | None] = mapped_column(String(255))
-    msg: Mapped[str | None] = mapped_column(Text)
-    domain: Mapped[str | None] = mapped_column(String(255))
-    notified: Mapped[bool] = mapped_column(server_default="0")
-    created: Mapped[dt] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.current_timestamp(),
-    )
-    user: Mapped[str] = mapped_column(String(255), server_default="unknown")
-
-    __tablename__ = "quarantine"
 
 
 class Quota2Model(SQLModel):
@@ -581,11 +555,6 @@ class UserAclModel(SQLModel):
     eas_reset: Mapped[bool] = mapped_column(server_default="1")
     sogo_profile_reset: Mapped[bool] = mapped_column(server_default="0")
     pushover: Mapped[bool] = mapped_column(server_default="1")
-    # TODO: rename quarantine to quarantine_actions
-    quarantine: Mapped[bool] = mapped_column(server_default="1")
-    quarantine_attachments: Mapped[bool] = mapped_column(server_default="1")
-    quarantine_notification: Mapped[bool] = mapped_column(server_default="1")
-    quarantine_category: Mapped[bool] = mapped_column(server_default="1")
     app_passwds: Mapped[bool] = mapped_column(server_default="1")
     pw_reset: Mapped[bool] = mapped_column(server_default="1")
 
@@ -648,9 +617,5 @@ class UserAttributesModel(SQLModel):
     pop3_access: Mapped[bool] = mapped_column(server_default="1")
     smtp_access: Mapped[bool] = mapped_column(server_default="1")
     sieve_access: Mapped[bool] = mapped_column(server_default="1")
-    quarantine_notification: Mapped[str] = mapped_column(
-        Enum("never", "hourly", "daily", "weekly"), server_default="hourly"
-    )
-    quarantine_category: Mapped[str] = mapped_column(Enum("add_header", "reject", "all"), server_default="reject")
 
     __tablename__ = "user_attributes"
