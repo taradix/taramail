@@ -72,8 +72,7 @@ COPY report-spam.sieve \
   rspamd-pipe-ham \
   rspamd-pipe-spam \
   /usr/lib/dovecot/sieve/
-COPY trim_logs.sh \
-  sa-rules.sh \
+COPY sa-rules.sh \
   maildir_gc.sh \
   quota_notify.py \
   optimize-fts.sh \
