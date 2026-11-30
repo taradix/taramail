@@ -29,6 +29,7 @@ def env_vars():
         "GENERATE_DHPARAMS": "1",
         "SERVER_HOSTNAME": "test.local",
         "PYTHON_VERSION": python_version,
+        "EXTERNAL_RELAY_IPS": "192.0.2.1",
     }
 
 
