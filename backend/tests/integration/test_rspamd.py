@@ -64,3 +64,37 @@ def test_rspamd_external_relay(rspamd_service, client_ip, expected):
     result = retry(calling(symbols)).until(instance_of(dict))
     assert ("EXTERNAL_RELAY" in result) is expected
     assert ("RSPAMD_HOST" in result) is expected
+
+
+@pytest.mark.parametrize(
+    "client_ip, expected",
+    [
+        ("192.0.2.1", "add header"),  # Accepted by the relay: no backscatter.
+        ("198.51.100.1", "reject"),  # Direct client: reject in-session.
+    ],
+)
+def test_rspamd_external_relay_no_reject(rspamd_service, client_ip, expected):
+    """Mail from the external relay is never rejected."""
+    # GTUBE would skip all checks, including external_relay, so force a
+    # reject with thresholds instead.
+    email = dedent("""\
+        Received: from sender.example (sender.example [203.0.113.5])
+        \tby relay.example (Postfix) with ESMTP id 4ABC;
+        \tMon, 1 Jan 2024 00:00:00 +0000
+        To: null@localhost
+        From: test@example.com
+
+        Empty
+    """)
+    settings = '{"actions": {"reject": -100, "add header": -200, "greylist": null}}'
+    http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+
+    def action(_http_session=http_session):
+        response = _http_session.post(
+            "/checkv2",
+            data=email,
+            headers={"IP": client_ip, "Helo": "relay.example", "Settings": settings},
+        )
+        return response.json()["action"]
+
+    assert retry(calling(action)).until(instance_of(str)) == expected
