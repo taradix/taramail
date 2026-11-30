@@ -16,6 +16,7 @@ from taramail.db import DBSession
 from taramail.models import (
     DomainModel,
     MailboxModel,
+    UserAttributesModel,
 )
 from taramail.password import verify_password
 
@@ -40,7 +41,7 @@ class AuthMailboxBackend(AuthBackend):
 
     def authenticate(self, username: EmailStr, password: str, context: AuthContext) -> bool:
         """Authenticate a mailbox."""
-        if hashed_password := self.db.scalar(
+        query = (
             select(
                 MailboxModel.password
             )
@@ -50,8 +51,15 @@ class AuthMailboxBackend(AuthBackend):
                 MailboxModel.username == username,
                 MailboxModel.active == 1,
                 DomainModel.active == 1,
-            ).limit(1)
-        ):
+            )
+        )
+        # Like mailcow, a service with an access flag (eas, dav) must be allowed.
+        if access := getattr(UserAttributesModel, f"{context.service}_access", None):
+            query = query.join(
+                UserAttributesModel, MailboxModel.username == UserAttributesModel.username,
+            ).where(access.is_(True))
+
+        if hashed_password := self.db.scalar(query.limit(1)):
             return verify_password(password, hashed_password)
 
         return False

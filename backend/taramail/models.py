@@ -617,5 +617,7 @@ class UserAttributesModel(SQLModel):
     pop3_access: Mapped[bool] = mapped_column(server_default="1")
     smtp_access: Mapped[bool] = mapped_column(server_default="1")
     sieve_access: Mapped[bool] = mapped_column(server_default="1")
+    eas_access: Mapped[bool] = mapped_column(server_default="1")
+    dav_access: Mapped[bool] = mapped_column(server_default="1")
 
     __tablename__ = "user_attributes"
