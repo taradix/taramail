@@ -2,7 +2,11 @@
 
 from textwrap import dedent
 
-from hamcrest import equal_to
+import pytest
+from hamcrest import (
+    equal_to,
+    instance_of,
+)
 from pytest_xdocker.retry import (
     calling,
     retry,
@@ -26,3 +30,37 @@ def test_rspamd_service(rspamd_service):
         return response.json()["default"]["required_score"]
 
     retry(calling(scan)).until(equal_to(9999.0))
+
+
+@pytest.mark.parametrize(
+    "client_ip, expected",
+    [
+        ("192.0.2.1", True),  # EXTERNAL_RELAY_IPS in env_vars.
+        ("198.51.100.1", False),  # Direct client forging a Received header.
+    ],
+)
+def test_rspamd_external_relay(rspamd_service, client_ip, expected):
+    """Only a trusted relay's Received header sets the sender IP."""
+    # RSPAMD_HOST matches the rspamd container IP, used here as the sender IP.
+    email = dedent(f"""\
+        Received: from sender.example (sender.example [{rspamd_service.ip}])
+        \tby relay.example (Postfix) with ESMTP id 4ABC;
+        \tMon, 1 Jan 2024 00:00:00 +0000
+        To: null@localhost
+        From: test@example.com
+
+        Empty
+    """)
+    http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+
+    def symbols(_http_session=http_session):
+        response = _http_session.post(
+            "/checkv2",
+            data=email,
+            headers={"IP": client_ip, "Helo": "relay.example"},
+        )
+        return response.json()["symbols"]
+
+    result = retry(calling(symbols)).until(instance_of(dict))
+    assert ("EXTERNAL_RELAY" in result) is expected
+    assert ("RSPAMD_HOST" in result) is expected

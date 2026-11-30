@@ -480,6 +480,7 @@ services:
     environment:
       - IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - EXTERNAL_RELAY_IPS=${EXTERNAL_RELAY_IPS:-}
     networks:
       default:
         aliases:

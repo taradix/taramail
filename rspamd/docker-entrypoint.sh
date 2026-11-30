@@ -30,6 +30,22 @@ until [[ $(redis-cli -h taramail-redis -a ${REDIS_PASSWORD} --no-auth-warning PI
   sleep 2
 done
 
+# Trust external relays (e.g. taramx): take the sender IP/HELO from the
+# Received header they add, so SPF, RBL and reputation see the real sender.
+if [[ -n ${EXTERNAL_RELAY_IPS} ]]; then
+  cat <<EOF > /etc/rspamd/local.d/external_relay.conf
+enabled = true;
+rules {
+  EXTERNAL_RELAY {
+    strategy = "ip_map";
+    ip_map = [$(printf '"%s",' ${EXTERNAL_RELAY_IPS//,/ })];
+  }
+}
+EOF
+else
+  rm -f /etc/rspamd/local.d/external_relay.conf
+fi
+
 # Provide additional lua modules
 chmod 755 /var/lib/rspamd
 chown -R _rspamd:_rspamd /var/lib/rspamd
