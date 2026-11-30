@@ -457,6 +457,7 @@ rspamd_config:register_symbol({
 rspamd_config:register_symbol({
   name = 'WHITELISTED_FWD_HOST',
   type = 'prefilter',
+  score = 0.0,
   callback = function(task)
     local rspamd_logger = require "rspamd_logger"
     local redis_params = rspamd_parse_redis_server('fwd_host')
@@ -470,7 +471,7 @@ rspamd_config:register_symbol({
     local ip_check_table = {'WHITELISTED_FWD_HOST', from_ip_string}
 
     local maxbits = 128
-    local minbits = 32
+    local minbits = 7
     if ip:get_version() == 4 then
       maxbits = 32
       minbits = 8
