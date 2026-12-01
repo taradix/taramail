@@ -1,0 +1,7 @@
+# Captured from the dovecot container log, the client address replaced with 203.0.113.1.
+# Each line starts with the rule id it should match, or - for none.
+6 2026-12-01 04:17:56 imap-login: Info: Login aborted: Logged out (auth failed, 1 attempts in 2 secs) (auth_failed): user=<nobody@example.com>, method=PLAIN, rip=203.0.113.1, lip=172.29.1.250, TLS, session=<yOV4z4ph+q6sHQEB>
+6 2026-12-01 04:18:02 pop3-login: Info: Login aborted: Logged out (auth failed, 1 attempts in 6 secs) (auth_failed): user=<nobody@example.com>, method=PLAIN, rip=203.0.113.1, lip=172.29.1.250, TLS, session=<vCiSz4phIoqsHQEB>
+- 2026-12-01 04:17:54 auth-worker(nobody@example.com,203.0.113.1)<111><yOV4z4ph+q6sHQEB>: request [1]: Info: lua: Password mismatch (SHA1 of given password: a4b48a) - trying the next passdb
+- 2026-12-01 04:18:41 auth-worker(nobody@example.com,203.0.113.1)<111>: request [8]: Info: empty-lua: Password mismatch (SHA1 of given password: a4b48a)
+- 2026-12-01 04:08:19 master: Info: Dovecot v2.4.5 (0cbb641e3e) starting up for imap, sieve, lmtp, pop3

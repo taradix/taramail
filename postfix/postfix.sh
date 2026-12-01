@@ -1,11 +1,10 @@
 #!/bin/bash
 
-trap "postfix stop" EXIT
-
 # The repo config is mounted read-only: work on a container-local copy, so the
 # generated files (SQL maps with credentials, myhostname) never reach the repo.
 mkdir -p /opt/postfix/conf
 cp -a /opt/postfix/conf-source/. /opt/postfix/conf/
+chown -R root:root /opt/postfix/conf
 
 [[ ! -d /opt/postfix/conf/sql/ ]] && mkdir -p /opt/postfix/conf/sql/
 
@@ -394,12 +393,10 @@ if [ -e /var/spool/postfix/pid/master.pid ]; then
 fi
 
 # Check Postfix configuration
-postconf -c /opt/postfix/conf > /dev/null
-
-if [[ $? != 0 ]]; then
+if ! postconf -c /opt/postfix/conf > /dev/null; then
   echo "Postfix configuration error, refusing to start."
   exit 1
-else
-  postfix -c /opt/postfix/conf start
-  sleep 126144000
 fi
+
+# The master must be PID 1 and logs to stdout through maillog_file.
+exec postfix -c /opt/postfix/conf start-fg

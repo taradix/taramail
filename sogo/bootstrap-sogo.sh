@@ -6,13 +6,6 @@ while ! mariadb-admin status --ssl=false --socket=/var/run/mysqld/mysqld.sock -u
   sleep 2
 done
 
-# Wait until port becomes free and send sig
-until ! nc -z taramail-sogo 20000;
-do
-  killall -TERM sogod
-  sleep 3
-done
-
 # Wait for the api to create _sogo_static_view, it also refreshes it on startup
 while [[ -z $(mariadb --skip-ssl --socket=/var/run/mysqld/mysqld.sock -u ${DBUSER} -p${DBPASS} ${DBNAME} -B -e "SELECT 'OK' FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = '_sogo_static_view'") ]]; do
   echo "Waiting for database initialization..."
@@ -115,11 +108,19 @@ echo '    </dict>
 chown sogo:sogo -R /var/lib/sogo/
 chmod 600 /var/lib/sogo/GNUstep/Defaults/sogod.plist
 
-# Rsync web content
+# Rsync web content from where the package installed it (multiarch path on trixie)
 echo "Syncing web content with named volume"
-rsync -a /usr/lib/GNUstep/SOGo/. /sogo_web/
+SOGO_LIB=$(dpkg -L sogo | grep -m1 '/GNUstep/SOGo/WebServerResources$')
+if [ -z "${SOGO_LIB}" ]; then
+  echo "SOGo WebServerResources not found in the sogo package" >&2
+  exit 1
+fi
+rsync -a --delete "$(dirname "${SOGO_LIB}")/." /sogo_web/
 
 # Chown backup path
 chown -R sogo:sogo /sogo_backup
+
+# sogod runs as sogo and opens WOLogFile, the container stderr pipe that root owns
+chown sogo /dev/stderr
 
 exec gosu sogo /usr/sbin/sogod

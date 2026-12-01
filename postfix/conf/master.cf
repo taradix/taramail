@@ -76,6 +76,7 @@ discard    unix  -       -       n       -       -       discard
 local      unix  -       n       n       -       -       local
 virtual    unix  -       n       n       -       -       virtual
 lmtp       unix  -       -       n       -       -       lmtp flags=O
+postlog    unix-dgram n  -       n       -       1       postlogd
 anvil      unix  -       -       n       -       1       anvil
 scache     unix  -       -       n       -       1       scache
 maildrop   unix  -       n       n       -       -       pipe flags=DRhu
@@ -86,10 +87,8 @@ smtp_sender_cleanup unix n - y - 0 cleanup
   -o header_checks=$smtp_header_checks
 
 # used by the Prometheus blackbox probe
-# logs to local7 (hidden)
 589 inet n      -       n       -       -       smtpd
   -o smtpd_client_restrictions=permit_mynetworks,reject
   -o syslog_name=monit
-  -o syslog_facility=local7
   -o smtpd_milters=
   -o non_smtpd_milters=

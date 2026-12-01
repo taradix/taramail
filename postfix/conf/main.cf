@@ -72,6 +72,9 @@ smtp_dns_support_level = dnssec
 smtp_tls_policy_maps = proxy:mysql:/opt/postfix/conf/sql/mysql_tls_policy_override_maps.cf,
   socketmap:inet:taramail-postfix-tlspol:8642:QUERY
 
+# Log to the container log, postfix.sh runs the master with start-fg
+maillog_file = /dev/stdout
+
 # TLS logging
 smtp_tls_loglevel = 1
 smtpd_tls_loglevel = 1

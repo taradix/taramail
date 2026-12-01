@@ -18,27 +18,17 @@ RUN groupadd -g 102 postfix \
 	postfix \
 	postfix-mysql \
 	postfix-pcre \
-	supervisor \
-	syslog-ng \
-	syslog-ng-core \
-	syslog-ng-mod-redis \
   	tzdata \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& touch /etc/default/locale \
   && printf '#!/bin/bash\n/usr/sbin/postconf -c /opt/postfix/conf "$@"' > /usr/local/sbin/postconf \
   && chmod +x /usr/local/sbin/postconf
 
-COPY supervisord.conf \
-  /etc/supervisor/
-COPY syslog-ng.conf \
-  /etc/syslog-ng/
 COPY postfix.sh \
   /opt/
 COPY rspamd-pipe-ham \
   rspamd-pipe-spam \
   /usr/local/bin/
-COPY stop-supervisor.sh \
-  /usr/local/sbin/
 
 RUN rm -rf /tmp/* /var/tmp/*
 
@@ -50,4 +40,4 @@ HEALTHCHECK \
   --timeout=5s \
   CMD ! /usr/lib/postfix/sbin/master -t
 
-CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]
+CMD ["/opt/postfix.sh"]

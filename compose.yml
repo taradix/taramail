@@ -277,7 +277,9 @@ services:
         <<: *python-build-args
     volumes:
       - /lib/modules:/lib/modules:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
+      - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-taramail}
       - IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - NETFILTER_CHAIN_NAME=${NETFILTER_CHAIN_NAME:-MAIL}
       - NETFILTER_CHAIN_COMMENT=${NETFILTER_CHAIN_COMMENT:-mail}
@@ -561,6 +563,8 @@ services:
       ofelia.job-exec.sogo_backup.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool backup /sogo_backup ALL || exit 0\""
     dns:
       - ${IPV4_NETWORK:-172.22.1}.254
+    # sogod ignores SIGTERM as PID 1, the init process forwards it.
+    init: true
 
   unbound:
     image: alpinelinux/unbound:latest@sha256:0e9b0f32430f92bbc71af89aa900e97737b113fb29b9ba2f22cecd8d40a7ab41
