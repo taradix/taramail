@@ -328,7 +328,7 @@ async def test_netfilter_update_whitelist(redis_store):
 
 
 async def test_netfilter_update_whitelist_static(redis_store):
-    """Updating the whitelist should add the NETFILTER_WHITELIST addresses to F2B_WHITELIST."""
+    """Updating the whitelist should add the EXTERNAL_RELAY_IPS addresses to F2B_WHITELIST."""
     redis_store.hset("F2B_WHITELIST", "127.0.0.1", 1)
     netfilter = Netfilter(redis_store, None, None, static_whitelist={"192.0.2.1", "2001:db8::/64"})
 
@@ -338,8 +338,8 @@ async def test_netfilter_update_whitelist_static(redis_store):
 
 @patch("taramail.netfilter.NetfilterTables")
 def test_netfilter_from_env_whitelist(tables):
-    """NETFILTER_WHITELIST should accept addresses separated by commas or spaces."""
-    netfilter = Netfilter.from_env({"REDIS_PASSWORD": "x", "NETFILTER_WHITELIST": "192.0.2.1, 2001:db8::1 a.example"})
+    """EXTERNAL_RELAY_IPS should be whitelisted, separated by commas or spaces like in rspamd."""
+    netfilter = Netfilter.from_env({"REDIS_PASSWORD": "x", "EXTERNAL_RELAY_IPS": "192.0.2.1, 2001:db8::1 a.example"})
     assert netfilter.static_whitelist == {"192.0.2.1", "2001:db8::1", "a.example"}
 
 

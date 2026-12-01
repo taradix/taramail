@@ -622,7 +622,7 @@ class Netfilter:
     banned = field(factory=dict)
     blacklist = field(factory=set)
     whitelist = field(factory=set)
-    # Addresses or host names from NETFILTER_WHITELIST, never banned in addition to F2B_WHITELIST.
+    # Trusted relays from EXTERNAL_RELAY_IPS, never banned in addition to F2B_WHITELIST.
     static_whitelist = field(factory=set)
     lock = field(factory=asyncio.Lock)
 
@@ -633,7 +633,7 @@ class Netfilter:
         comment = env.get("NETFILTER_CHAIN_COMMENT", "mail")
         ipv4_tables = NetfilterTables(name, comment, "ip").init_chains()
         ipv6_tables = NetfilterTables(name, comment, "ip6").init_chains()
-        static_whitelist = set(env.get("NETFILTER_WHITELIST", "").replace(",", " ").split())
+        static_whitelist = set(env.get("EXTERNAL_RELAY_IPS", "").replace(",", " ").split())
         return cls(store, ipv4_tables, ipv6_tables, static_whitelist=static_whitelist)
 
     @property
