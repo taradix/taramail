@@ -40,11 +40,9 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   blackbox-exporter:
-    image: ghcr.io/taradix/taramail-blackbox-exporter:${IMAGE_TAG:-dev}
+    image: prom/blackbox-exporter:v0.29.1
     volumes:
-      - ./blackbox_exporter/config.yml.template:/etc/blackbox_exporter/config.yml.template:ro
-    environment:
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - ./blackbox_exporter/config.yml:/etc/blackbox_exporter/config.yml:ro
     networks:
       default:
         aliases:

@@ -95,8 +95,7 @@ modules:
     tcp:
       preferred_ip_protocol: "ip4"
       query_response:
-        - send: "AUTH ${REDIS_PASSWORD}"
-        - expect: "^\\+OK"
+        # Redis is up and enforces its password, without the probe needing it.
         - send: "PING"
-        - expect: "^\\+PONG"
+        - expect: "^-NOAUTH"
         - send: "QUIT"
