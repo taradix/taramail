@@ -1,6 +1,5 @@
 import re
 from datetime import datetime as dt
-from typing import Literal
 
 from attrs import Factory, define, field
 from pydantic import (
@@ -34,6 +33,7 @@ from taramail.models import (
     SaslLogModel,
     SenderAclModel,
     SpamaliasModel,
+    TaggedMailHandler,
     UserAclModel,
     UserAttributesModel,
 )
@@ -60,9 +60,6 @@ class MailboxNotFoundError(MailboxError):
 
 class MailboxValidationError(MailboxError):
     """Raised when a mailbox is invalid."""
-
-
-TaggedMailHandler = Literal["subfolder", "subject", "none"]
 
 
 class MailboxCreate(BaseModel):
