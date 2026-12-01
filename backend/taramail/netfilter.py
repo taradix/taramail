@@ -905,6 +905,7 @@ class NetfilterService:
 
     def match(self, message):
         """Return the rule id and the address of the first rule that matches the message, None otherwise."""
+        message = re.sub(r"[\x00-\x1f\x7f]", "_", message)
         for rule_id, rule_regex in self.f2bregex.items():
             if result := re.search(rule_regex, message):
                 return rule_id, result.group(1)

@@ -1,5 +1,7 @@
 """Unit tests for the api module."""
 
+from unittest.mock import AsyncMock
+
 from hamcrest import (
     assert_that,
     contains_string,
@@ -13,11 +15,13 @@ from hamcrest import (
     starts_with,
 )
 
+from taramail.deps import get_queue
 from taramail.models import (
     AliasModel,
     DomainModel,
     MailboxModel,
 )
+from taramail.netfilter import NetfilterService
 
 
 def test_api_domains_get(db_model, api_app):
@@ -293,6 +297,48 @@ def test_sogo_auth_invalid(api_app, unique):
     username, password = unique("email"), unique("password")
     response = api_app.get("/sogo-auth", auth=(username, password))
     assert response.status_code == 401
+
+
+def test_sogo_auth_invalid_reports_to_netfilter(api_app, unique):
+    """A failed sogo auth login should be published for netfilter rule 1, with the client address."""
+    queue = AsyncMock()
+    api_app.app.dependency_overrides[get_queue] = lambda: queue
+    username, password = unique("email"), unique("password")
+    response = api_app.get("/sogo-auth", auth=(username, password), headers={"X-Real-IP": "203.0.113.7"})
+
+    assert response.status_code == 401
+    queue.publish.assert_called_once_with("F2B_CHANNEL", f"mail UI: Invalid password for {username} by 203.0.113.7")
+    _channel, message = queue.publish.call_args.args
+    assert NetfilterService(None, None).match(message) == (1, "203.0.113.7")
+
+
+def test_sogo_auth_denied_not_reported(api_app, unique):
+    """A denied sogo auth login (right password, service off) should not be counted by netfilter."""
+    queue = AsyncMock()
+    api_app.app.dependency_overrides[get_queue] = lambda: queue
+    local_part = unique("text")
+    domain = unique("domain")
+    password = unique("password")
+    username = f"{local_part}@{domain}"
+    api_app.post("/api/domains", json={
+        "domain": domain,
+        "restart_sogo": False,
+    })
+    api_app.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+        "eas_access": False,
+    })
+    response = api_app.get(
+        "/sogo-auth",
+        auth=(username, password),
+        headers={"X-Original-URI": "/Microsoft-Server-ActiveSync", "X-Real-IP": "203.0.113.7"},
+    )
+
+    assert response.status_code == 401
+    queue.publish.assert_not_called()
 
 
 def test_api_metrics_get(api_app):

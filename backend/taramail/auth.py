@@ -21,6 +21,10 @@ from taramail.models import (
 from taramail.password import verify_password
 
 
+class AuthDeniedError(Exception):
+    """Raised when the password is right, but the account does not allow this login."""
+
+
 class AuthContext(BaseModel):
 
     ip: str
@@ -40,29 +44,36 @@ class AuthMailboxBackend(AuthBackend):
     db: DBSession
 
     def authenticate(self, username: EmailStr, password: str, context: AuthContext) -> bool:
-        """Authenticate a mailbox."""
+        """Authenticate a mailbox.
+
+        Raises AuthDeniedError when the password is right, but the mailbox or
+        its domain is inactive, or the service has its access flag off.
+        """
         query = (
             select(
-                MailboxModel.password
+                MailboxModel.password,
+                MailboxModel.active,
+                DomainModel.active,
             )
             .join(DomainModel, MailboxModel.domain == DomainModel.domain)
             .where(
                 MailboxModel.kind.not_in(["location", "thing", "group"]),
                 MailboxModel.username == username,
-                MailboxModel.active == 1,
-                DomainModel.active == 1,
             )
         )
-        # Like mailcow, a service with an access flag (eas, dav) must be allowed.
         if access := getattr(UserAttributesModel, f"{context.service}_access", None):
-            query = query.join(
+            query = query.add_columns(access).join(
                 UserAttributesModel, MailboxModel.username == UserAttributesModel.username,
-            ).where(access.is_(True))
+            )
 
-        if hashed_password := self.db.scalar(query.limit(1)):
-            return verify_password(password, hashed_password)
+        row = self.db.execute(query.limit(1)).first()
+        if row is None or not verify_password(password, row[0]):
+            return False
 
-        return False
+        if not all(row[1:]):
+            raise AuthDeniedError(f"Login denied for {username}")
+
+        return True
 
 
 @define(frozen=True)
@@ -71,7 +82,19 @@ class AuthManager:
     backends: list[AuthBackend]
 
     def authenticate(self, username: EmailStr, password: str, context: AuthContext) -> bool:
-        return any(
-            backend.authenticate(username, password, context)
-            for backend in self.backends
-        )
+        """Return whether a backend authenticates the login.
+
+        Raises AuthDeniedError when no backend does, but one denied it.
+        """
+        denied = None
+        for backend in self.backends:
+            try:
+                if backend.authenticate(username, password, context):
+                    return True
+            except AuthDeniedError as error:
+                denied = error
+
+        if denied:
+            raise denied
+
+        return False
