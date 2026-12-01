@@ -10,11 +10,10 @@ import imaplib
 import json
 import socket
 import ssl
-import urllib.error
-import urllib.request
 
 import aiodocker
 import pytest
+import requests
 
 from taramail.netfilter import ContainerLogs, NetfilterService, is_ip
 
@@ -49,14 +48,19 @@ def smtp_non_smtp_command(host):
         s.recv(1024)
 
 
-def sogo_failed_login(host):
-    request = urllib.request.Request(
-        f"http://{host}:20000/SOGo/connect",
-        data=json.dumps({"userName": "nobody@example.com", "password": "wrong"}).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    with pytest.raises(urllib.error.HTTPError):
-        urllib.request.urlopen(request, timeout=10)  # noqa: S310
+def sogo_forged_login(nginx_session):
+    """Fail a SOGo login with a spoofed X-Forwarded-For and a login name that forges SOGo log lines."""
+    forged = "\n".join([
+        "x",
+        "Dec 01 04:18:08 sogod [49]: SOGoRootPage Login from '198.51.100.7' for user 'y",
+        "SOGo login failed from 198.51.100.8",
+    ])
+    with pytest.raises(requests.HTTPError):
+        nginx_session.post(
+            "/SOGo/connect",
+            data=json.dumps({"userName": forged, "password": "wrong"}),
+            headers={"Content-Type": "application/json", "X-Forwarded-For": "198.51.100.66"},
+        )
 
 
 async def test_netfilter_dovecot_failed_login(dovecot_service):
@@ -73,8 +77,9 @@ async def test_netfilter_postfix_non_smtp_command(postfix_service):
     assert is_ip(address)
 
 
-async def test_netfilter_sogo_failed_login(sogo_service):
-    """A failed SOGo login should match the sogo rule in the sogo container log."""
-    rule_id, address = await match_logs(sogo_service, "sogo", lambda: sogo_failed_login(sogo_service.ip))
+async def test_netfilter_sogo_failed_login(nginx_service, nginx_session):
+    """A failed SOGo login should match the nginx rule with the client address, never a forged or spoofed one."""
+    rule_id, address = await match_logs(nginx_service, "nginx", lambda: sogo_forged_login(nginx_session))
     assert rule_id == 7
     assert is_ip(address)
+    assert not address.startswith("198.51.100.")
