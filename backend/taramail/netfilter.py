@@ -908,11 +908,20 @@ class ContainerLogs:
 
     async def lines(self):
         """Yield new lines forever, waiting for a running container when there is none."""
+        missing = False
         while True:
             try:
                 if container := await self.get_container():
+                    missing = False
                     async for line in self.follow(container):
                         yield line
+                elif not missing:
+                    # Warn once, a wrong project name would otherwise stop the bans silently.
+                    missing = True
+                    logger.warning(
+                        "No running %(service)s container in project %(project)s, waiting",
+                        {"service": self.service, "project": self.project},
+                    )
             except (aiodocker.DockerError, aiohttp.ClientError):
                 logger.exception("Error following the %(service)s logs", {"service": self.service})
             await asyncio.sleep(self.retry_delay)
@@ -985,7 +994,7 @@ class NetfilterService:
             },
         }
 
-    def match(self, message, source="F2B_CHANNEL"):
+    def match(self, message, source):
         """Return the rule id and the address of the first source rule that matches the message, None otherwise."""
         message = re.sub(r"[\x00-\x1f\x7f]", "_", message)
         for rule_id, rule_regex in self.f2bregex[source].items():

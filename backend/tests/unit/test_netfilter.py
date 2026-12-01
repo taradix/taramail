@@ -711,6 +711,15 @@ async def test_container_logs_lines_reconnects():
     assert second.log_kwargs[0]["since"] == "2.000000000"
 
 
+async def test_container_logs_lines_warns_once_when_missing(caplog):
+    """Lines should warn once while there is no running container, so a wrong project is not silent."""
+    docker = make_docker([], [], FakeContainer("1970-01-01T00:00:02Z a\n"))
+    logs = ContainerLogs(docker, "wrong", "dovecot", since=10**9, retry_delay=0)
+
+    assert await take(logs.lines(), 1) == ["a"]
+    assert caplog.text.count("No running dovecot container in project wrong") == 1
+
+
 async def test_container_logs_get_container_filters():
     """The container should be found by its compose project and service labels."""
     docker = make_docker([])
