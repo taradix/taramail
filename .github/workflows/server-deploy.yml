@@ -1,0 +1,12 @@
+name: server-deploy
+
+# Called by test.yml after the tests pass on main.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  # Manual runs redeploy the branch head. Roll back with git revert.
+  server-deploy:
+    uses: taradix/.github/.github/workflows/server-deploy.yml@8a737c0ea39f51253de49d7216947592f1ce1cd9 # v2
+    secrets: inherit

@@ -196,7 +196,7 @@ using a service like ``api``:
 
 .. code-block:: text
 
-    > docker compose run -u $(id -u):$(id -g) -v $(pwd)/backend/alembic:/app/alembic --build api \
+    > docker compose -f compose.yml -f compose.test.yml -f compose.dev.yml run -u $(id -u):$(id -g) -v $(pwd)/backend/alembic:/app/alembic --build api \
       bash -c "alembic upgrade head && alembic revision --autogenerate -m 'my message'"
 
 Read more about `Alembic <https://alembic.sqlalchemy.org/en/latest/>`__.

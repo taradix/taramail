@@ -1,4 +1,6 @@
 FROM alpine:3.24
+# Links the ghcr package to the repository.
+LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
 # renovate: datasource=github-releases depName=tianon/gosu versioning=semver-coerced extractVersion=^(?<version>.*)$
 ARG GOSU_VERSION=1.20
