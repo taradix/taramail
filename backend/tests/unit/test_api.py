@@ -110,6 +110,26 @@ def test_api_rspamd_taghandler(handler, api_app, unique):
     assert response.text == handler
 
 
+def test_api_rspamd_taghandler_alias(api_app, unique):
+    """The rspamd tag handler should return the handler of the mailbox behind a tagged alias."""
+    local_part, domain, password = unique("text"), unique("domain"), unique("password")
+    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+        "tagged_mail_handler": "subject",
+    })
+    alias_local_part = unique("text")
+    api_app.post("/api/aliases", json={
+        "address": f"{alias_local_part}@{domain}",
+        "goto": f"{local_part}@{domain}",
+    })
+    response = api_app.get("/rspamd/taghandler", headers={"Rcpt": f"{alias_local_part}+tag@{domain}"})
+    assert response.text == "subject"
+
+
 def test_api_rspamd_taghandler_unknown(api_app, unique):
     """The rspamd tag handler should return none for a recipient without a mailbox."""
     domain = unique("domain")
