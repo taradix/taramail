@@ -277,7 +277,9 @@ services:
         <<: *python-build-args
     volumes:
       - /lib/modules:/lib/modules:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
+      - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-taramail}
       - IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - NETFILTER_CHAIN_NAME=${NETFILTER_CHAIN_NAME:-MAIL}
       - NETFILTER_CHAIN_COMMENT=${NETFILTER_CHAIN_COMMENT:-mail}

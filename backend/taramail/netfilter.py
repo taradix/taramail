@@ -1,7 +1,9 @@
 """Network filtering."""
 
 import asyncio
+import calendar
 import ipaddress
+import json
 import logging
 import os
 import re
@@ -13,6 +15,8 @@ from argparse import ArgumentParser
 from collections import defaultdict
 from itertools import product
 
+import aiodocker
+import aiohttp
 import dns.asyncresolver
 import dns.exception
 import dns.resolver
@@ -72,6 +76,12 @@ async def resolve_addresses(addresses):
             ips.append(rdata.to_text())
 
     return set(ips)
+
+
+# Written by the servers before the message, so client text cannot come first.
+POSTFIX_PREFIX = r"^\w{3} [ \d]\d \d\d:\d\d:\d\d(?:\.\d+)? \S+ [\w/-]+\[\d+\]: "
+DOVECOT_PREFIX = r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d "
+SOGO_PREFIX = r"^\w{3} [ \d]\d \d\d:\d\d:\d\d sogod \[\d+\]: "
 
 
 class NetfilterError(Exception):
@@ -866,11 +876,68 @@ class Netfilter:
                 logger.exception("Error clearing store key F2B_PERM_BANS")
 
 
+def parse_timestamp(timestamp):
+    """Return the nanoseconds since the epoch of a Docker RFC 3339 timestamp, e.g. 2026-11-30T12:00:00.5Z."""
+    date, _, fraction = timestamp.removesuffix("Z").partition(".")
+    seconds = calendar.timegm(time.strptime(date, "%Y-%m-%dT%H:%M:%S"))
+    return seconds * 10**9 + int(fraction.ljust(9, "0")[:9])
+
+
+@define
+class ContainerLogs:
+    """Follow the log lines of a compose service, across container restarts and recreations."""
+
+    docker = field()
+    project = field()
+    service = field()
+    # Lines logged at or before this time in nanoseconds are skipped, so a restart does not replay them.
+    since = field(factory=time.time_ns)
+    retry_delay = field(default=1.0)
+
+    async def get_container(self):
+        filters = json.dumps({
+            "label": [
+                f"com.docker.compose.project={self.project}",
+                f"com.docker.compose.service={self.service}",
+            ],
+            "status": ["running"],
+        })
+        # shortcut: follows one container per service, follow all of them if a service is ever scaled.
+        containers = await self.docker.containers.list(filters=filters)
+        return containers[0] if containers else None
+
+    async def lines(self):
+        """Yield new lines forever, waiting for a running container when there is none."""
+        while True:
+            try:
+                if container := await self.get_container():
+                    async for line in self.follow(container):
+                        yield line
+            except (aiodocker.DockerError, aiohttp.ClientError):
+                logger.exception("Error following the %(service)s logs", {"service": self.service})
+            await asyncio.sleep(self.retry_delay)
+
+    async def follow(self, container):
+        """Yield the lines of a container until it stops."""
+        since = f"{self.since // 10**9}.{self.since % 10**9:09d}"
+        chunks = container.log(stdout=True, stderr=True, follow=True, timestamps=True, since=since)
+        buffer = ""
+        async for chunk in chunks:
+            # Chunks are not lines with a tty, nor when a line is too long.
+            *lines, buffer = (buffer + chunk).split("\n")
+            for line in lines:
+                timestamp, _, message = line.partition(" ")
+                if (nanoseconds := parse_timestamp(timestamp)) > self.since:
+                    self.since = nanoseconds
+                    yield message.removesuffix("\r")
+
+
 @define
 class NetfilterService:
 
     netfilter = field()
     queue = field()
+    logs = field(factory=list)
     stop_event = field(factory=asyncio.Event)
     exit_code = field(default=0)
     clear_before_exit = field(default=False)
@@ -878,38 +945,66 @@ class NetfilterService:
     @classmethod
     def from_env(cls, netfilter: Netfilter, env=os.environ):
         queue = RedisQueue.from_env(env)
-        return cls(netfilter, queue)
+        docker = aiodocker.Docker()
+        project = env.get("COMPOSE_PROJECT_NAME", "taramail")
+        logs = [ContainerLogs(docker, project, service) for service in ["dovecot", "postfix", "sogo"]]
+        return cls(netfilter, queue, logs)
 
     @property
     def f2bregex(self):
-        # Anchored to the line start so text that clients control (login names) cannot plant an address.
-        # Where client text comes first, the greedy match takes the last address, the one the server added.
+        """Rules by source, the Redis F2B_CHANNEL or the compose service whose container logs the line.
+
+        Anchored to the line start so text that clients control (login names) cannot plant an address.
+        Where client text comes first, the greedy match takes the last address, the one the server added.
+        """
         return {
-            1: r"^mail UI: Invalid password for .+ by ([0-9a-f\.:]+)$",
-            2: r"^Rspamd UI: Invalid password by ([0-9a-f\.:]+)$",
-            3: (
-                r"^warning: [^\[\]\s]*\[([0-9a-f\.:]+)\]: SASL \S+ authentication failed:"
-                r" (?!Connection lost to authentication server)"
-            ),
-            4: r"^warning: non-SMTP command from [^\[\]\s]*\[([0-9a-f\.:]+)\]:.+",
-            5: r"^NOQUEUE: reject: RCPT from \[([0-9a-f\.:]+)].+Protocol error.+",
-            6: (
-                r"^[\w-]+-login: Login aborted: .+ \(auth failed, \d+ attempts in \d+ secs\) \(auth_failed\):"
-                r" user=<.*>, method=[^,]+, rip=([0-9a-f\.:]+), lip=[0-9a-f\.:]+,"
-            ),
-            7: (
-                r"^(?:\[\d+\]: )?SOGo\w* Login from '(?:[0-9a-f\.:]+, )*([0-9a-f\.:]+)' for user .+"
-                r" might not have worked"
-            ),
+            "F2B_CHANNEL": {
+                1: r"^mail UI: Invalid password for .+ by ([0-9a-f\.:]+)$",
+                2: r"^Rspamd UI: Invalid password by ([0-9a-f\.:]+)$",
+            },
+            "postfix": {
+                3: (
+                    POSTFIX_PREFIX + r"warning: [^\[\]\s]*\[([0-9a-f\.:]+)\]: SASL \S+ authentication failed:"
+                    r" (?!Connection lost to authentication server)"
+                ),
+                4: POSTFIX_PREFIX + r"warning: non-SMTP command from [^\[\]\s]*\[([0-9a-f\.:]+)\]:.+",
+                5: POSTFIX_PREFIX + r"NOQUEUE: reject: RCPT from \[([0-9a-f\.:]+)].+Protocol error.+",
+            },
+            "dovecot": {
+                6: (
+                    DOVECOT_PREFIX + r"[\w-]+-login: Info: Login aborted: .+"
+                    r" \(auth failed, \d+ attempts in \d+ secs\) \(auth_failed\):"
+                    r" user=<.*>, method=[^,]+, rip=([0-9a-f\.:]+), lip=[0-9a-f\.:]+,"
+                ),
+            },
+            "sogo": {
+                7: (
+                    SOGO_PREFIX + r"SOGo\w* Login from '(?:[0-9a-f\.:]+, )*([0-9a-f\.:]+)' for user .+"
+                    r" might not have worked"
+                ),
+            },
         }
 
-    def match(self, message):
-        """Return the rule id and the address of the first rule that matches the message, None otherwise."""
+    def match(self, message, source="F2B_CHANNEL"):
+        """Return the rule id and the address of the first source rule that matches the message, None otherwise."""
         message = re.sub(r"[\x00-\x1f\x7f]", "_", message)
-        for rule_id, rule_regex in self.f2bregex.items():
+        for rule_id, rule_regex in self.f2bregex[source].items():
             if result := re.search(rule_regex, message):
                 return rule_id, result.group(1)
         return None
+
+    async def handle(self, message, source):
+        if (match := self.match(message, source)) and get_ip(match[1]):
+            rule_id, addr = match
+            logger.warning(
+                "%(addr)s matched rule id %(rule_id)s (%(data)s)",
+                {
+                    "addr": addr,
+                    "rule_id": rule_id,
+                    "data": message,
+                },
+            )
+            await self.netfilter.ban(addr)
 
     async def watch(self):
         logger.info("Watching Redis channel F2B_CHANNEL")
@@ -918,18 +1013,8 @@ class NetfilterService:
         while not self.stop_event.is_set():
             try:
                 while True:
-                    if (message := await self.queue.receive(timeout=60)) and (match := self.match(message)):
-                        rule_id, addr = match
-                        if get_ip(addr):
-                            logger.warning(
-                                "%(addr)s matched rule id %(rule_id)s (%(data)s)",
-                                {
-                                    "addr": addr,
-                                    "rule_id": rule_id,
-                                    "data": message,
-                                },
-                            )
-                            await self.netfilter.ban(addr)
+                    if message := await self.queue.receive(timeout=60):
+                        await self.handle(message, "F2B_CHANNEL")
 
                     if self.stop_event.is_set():
                         break
@@ -937,6 +1022,16 @@ class NetfilterService:
                 logger.exception("Watch error")
                 self.stop_event.set()
                 self.exit_code = 2
+
+    async def watch_logs(self, logs):
+        logger.info("Watching the %(service)s container logs", {"service": logs.service})
+        try:
+            async for line in logs.lines():
+                await self.handle(line, logs.service)
+        except Exception:
+            logger.exception("Watch error")
+            self.stop_event.set()
+            self.exit_code = 2
 
     async def chain_order(self):
         while not self.stop_event.is_set():
@@ -1018,6 +1113,7 @@ async def _main(argv=None):  # pragma: no cover
 
     tasks = [
         asyncio.create_task(service.watch()),
+        *[asyncio.create_task(service.watch_logs(logs)) for logs in service.logs],
         asyncio.create_task(service.autopurge()),
         asyncio.create_task(service.chain_order()),
         asyncio.create_task(service.blacklist()),

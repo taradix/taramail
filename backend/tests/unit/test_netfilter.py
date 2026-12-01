@@ -1,8 +1,10 @@
 """Unit tests for the netfilter module."""
 
 import time
+from pathlib import Path
 from unittest.mock import ANY, AsyncMock, Mock, call, patch
 
+import aiodocker
 import pytest
 from hamcrest import (
     assert_that,
@@ -12,12 +14,14 @@ from hamcrest import (
 )
 
 from taramail.netfilter import (
+    ContainerLogs,
     Netfilter,
     NetfilterService,
     NetfilterTables,
     get_ip,
     is_ip,
     main,
+    parse_timestamp,
     resolve_addresses,
 )
 
@@ -423,71 +427,95 @@ def test_main_help(stdout):
     assert "usage" in stdout.write.call_args[0][0]
 
 
+def read_log_fixtures():
+    """Yield the source, expected rule id and line of the captured container logs."""
+    for path in sorted((Path(__file__).parent / "logs").glob("*.log")):
+        for fixture in path.read_text().splitlines():
+            if not fixture.startswith("#"):
+                rule_id, line = fixture.split(" ", 1)
+                yield pytest.param(path.stem, None if rule_id == "-" else int(rule_id), line, id=f"{path.stem}-{rule_id}")
+
+
+@pytest.mark.parametrize("source, rule_id, line", list(read_log_fixtures()))
+def test_netfilter_service_match_container_logs(source, rule_id, line):
+    """Real container log lines should match their rule with the client address, other lines should not."""
+    result = NetfilterService(None, None).match(line, source)
+    assert result == (None if rule_id is None else (rule_id, "203.0.113.1"))
+
+
 @pytest.mark.parametrize(
-    "message, expected",
+    "source, message",
+    [
+        ("dovecot", "Nov 30 12:00:00 test postfix/smtpd[1]: warning: non-SMTP command from unknown[1.2.3.4]: GET /"),
+        ("F2B_CHANNEL", "2026-11-30 12:00:00 imap-login: Info: Login aborted: Logged out (auth failed, 1 attempts"
+         " in 2 secs) (auth_failed): user=<x>, method=PLAIN, rip=1.2.3.4, lip=5.6.7.8, TLS, session=<x>"),
+    ],
+)
+def test_netfilter_service_match_other_source(source, message):
+    """A line should only match the rules of the source that logs it."""
+    assert NetfilterService(None, None).match(message, source) is None
+
+
+@pytest.mark.parametrize(
+    "source, message, expected",
     [
         (
-            "imap-login: Login aborted: Logged out (auth failed, 1 attempts in 2 secs) (auth_failed):"
-            " user=<nobody@example.com>, method=PLAIN, rip=1.2.3.4, lip=5.6.7.8, TLS, session=<NQ_OJIFh+tisFgEI>",
+            "dovecot",
+            "2026-11-30 12:00:00 imap-login: Info: Login aborted: Logged out (auth failed, 1 attempts in 6 secs)"
+            " (auth_failed): user=<x@y, method=PLAIN, rip=9.9.9.9, lip=1.1.1.1, >, method=PLAIN, rip=1.2.3.4,"
+            " lip=5.6.7.8, TLS, session=<duL3JIFhBtmsFgEI>",
             "1.2.3.4",
         ),
         (
-            "pop3-login: Login aborted: Connection closed (auth failed, 3 attempts in 9 secs) (auth_failed):"
-            " user=<nobody@example.com>, method=PLAIN, rip=2001:db8::1, lip=2001:db8::2, session=<x>",
-            "2001:db8::1",
-        ),
-        (
-            "imap-login: Login aborted: Logged out (auth failed, 1 attempts in 6 secs) (auth_failed):"
-            " user=<x@y, method=PLAIN, rip=9.9.9.9, lip=1.1.1.1, >, method=PLAIN, rip=1.2.3.4, lip=5.6.7.8,"
-            " TLS, session=<duL3JIFhBtmsFgEI>",
+            "postfix",
+            "Nov 30 12:00:00 test postfix/submission/smtpd[1]: warning: unknown[1.2.3.4]: SASL PLAIN authentication"
+            " failed: (reason unavailable), sasl_username=x warning: unknown[9.9.9.9]: SASL PLAIN authentication failed: y",
             "1.2.3.4",
         ),
         (
-            "warning: unknown[1.2.3.4]: SASL PLAIN authentication failed: (reason unavailable),"
-            " sasl_username=nobody@example.com",
+            "sogo",
+            "Nov 30 12:00:00 sogod [56]: SOGoRootPage Login from '9.9.9.9, 1.2.3.4' for user 'nobody@example.com'"
+            " might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0",
             "1.2.3.4",
         ),
         (
-            "warning: unknown[1.2.3.4]: SASL PLAIN authentication failed: (reason unavailable),"
-            " sasl_username=x warning: unknown[9.9.9.9]: SASL PLAIN authentication failed: y",
+            "F2B_CHANNEL",
+            "mail UI: Invalid password for x@y by 1.2.3.4",
             "1.2.3.4",
         ),
         (
-            "[56]: SOGoRootPage Login from '1.2.3.4' for user 'nobody@example.com' might not have worked"
-            " - password policy: 65535  grace: -1  expire: -1  bound: 0",
+            "F2B_CHANNEL",
+            "Rspamd UI: Invalid password by 1.2.3.4",
             "1.2.3.4",
         ),
         (
-            "[56]: SOGoRootPage Login from '9.9.9.9, 1.2.3.4' for user 'nobody@example.com' might not have worked"
-            " - password policy: 65535  grace: -1  expire: -1  bound: 0",
-            "1.2.3.4",
-        ),
-        (
+            "F2B_CHANNEL",
             "mail UI: Invalid password for x by 9.9.9.9\nmail UI: Invalid password for y by 1.2.3.4",
             "1.2.3.4",
         ),
     ],
 )
-def test_netfilter_service_match(message, expected):
+def test_netfilter_service_match(source, message, expected):
     """Matching a failed login should return the address the server logged, not one in client text."""
-    result = NetfilterService(None, None).match(message)
+    result = NetfilterService(None, None).match(message, source)
     assert result[1] == expected
 
 
 @pytest.mark.parametrize(
-    "message",
+    "source, message",
     [
-        "auth-worker(nobody@example.com,1.2.3.4)<111><NQ_OJIFh+tisFgEI>: request [1]: lua: Password mismatch"
-        " (SHA1 of given password: a4b48a) - trying the next passdb",
-        "warning: unknown[1.2.3.4]: SASL LOGIN authentication failed: Connection lost to authentication server",
-        "imap-login: Login aborted: Connection closed (no auth attempts in 0 secs) (no_auth_attempts):"
-        " user=<>, rip=1.2.3.4, lip=5.6.7.8, session=<x>",
-        "x: warning: unknown[1.2.3.4]: SASL PLAIN authentication failed: y",
+        ("postfix", "Nov 30 12:00:00 test postfix/submission/smtpd[1]: warning: unknown[1.2.3.4]: SASL LOGIN"
+         " authentication failed: Connection lost to authentication server"),
+        ("dovecot", "2026-11-30 12:00:00 imap-login: Info: Login aborted: Connection closed (no auth attempts in 0"
+         " secs) (no_auth_attempts): user=<>, rip=1.2.3.4, lip=5.6.7.8, session=<x>"),
+        ("postfix", "Nov 30 12:00:00 test postfix/smtpd[1]: x: warning: unknown[1.2.3.4]: SASL PLAIN authentication"
+         " failed: y"),
+        ("postfix", "warning: unknown[1.2.3.4]: SASL PLAIN authentication failed: y"),
     ],
 )
-def test_netfilter_service_match_none(message):
+def test_netfilter_service_match_none(source, message):
     """Lines that are not a failed login, or that only quote one, should not match."""
-    assert NetfilterService(None, None).match(message) is None
+    assert NetfilterService(None, None).match(message, source) is None
 
 
 def make_netfilter(store):
@@ -600,3 +628,110 @@ def test_netfilter_tables_repair_chain_order(chain_handle, position, created):
     assert add_chain.called is created
     delete_rule.assert_called_once_with("filter", "INPUT", "old")
     insert_mail_rule.assert_called_once_with("INPUT")
+
+
+class FakeContainer:
+    """Container whose follow stream yields the given chunks, then ends like a stopped container."""
+
+    def __init__(self, *chunks):
+        self.chunks = chunks
+        self.log_kwargs = []
+
+    async def log(self, **kwargs):
+        self.log_kwargs.append(kwargs)
+        for chunk in self.chunks:
+            yield chunk
+
+
+def make_docker(*results):
+    """Docker client whose list of running containers returns or raises each result in turn."""
+    docker = Mock()
+    docker.containers.list = AsyncMock(side_effect=[[r] if isinstance(r, FakeContainer) else r for r in results])
+    return docker
+
+
+async def take(lines, count):
+    result = []
+    async for line in lines:
+        result.append(line)
+        if len(result) == count:
+            return result
+
+
+@pytest.mark.parametrize(
+    "timestamp, expected",
+    [
+        ("1970-01-01T00:00:01Z", 10**9),
+        ("1970-01-01T00:00:01.5Z", 10**9 + 500_000_000),
+        ("1970-01-01T00:00:01.000000001Z", 10**9 + 1),
+    ],
+)
+def test_parse_timestamp(timestamp, expected):
+    """Docker timestamps should parse to nanoseconds, trailing zeros are trimmed by Docker."""
+    assert parse_timestamp(timestamp) == expected
+
+
+async def test_container_logs_follow_splits_lines():
+    """Following should yield whole lines from chunks split anywhere, without the tty carriage return."""
+    container = FakeContainer("1970-01-01T00:00:02Z a\r\n1970-01-01T00:00:03Z b", "c\n")
+    logs = ContainerLogs(None, "taramail", "dovecot", since=10**9)
+
+    result = [line async for line in logs.follow(container)]
+
+    assert result == ["a", "bc"]
+    assert logs.since == 3 * 10**9
+    assert container.log_kwargs[0]["since"] == "1.000000000"
+    assert container.log_kwargs[0]["follow"] is True
+
+
+async def test_container_logs_follow_skips_old_lines():
+    """Following should skip lines logged before or at since, so a restart does not replay them."""
+    container = FakeContainer(
+        "1970-01-01T00:00:01Z old\n",
+        "1970-01-01T00:00:02Z seen\n",
+        "1970-01-01T00:00:02.000000001Z new\n",
+    )
+    logs = ContainerLogs(None, "taramail", "dovecot", since=2 * 10**9)
+
+    result = [line async for line in logs.follow(container)]
+
+    assert result == ["new"]
+
+
+async def test_container_logs_lines_reconnects():
+    """Lines should keep following a recreated container, from the last line seen, and survive errors."""
+    first = FakeContainer("1970-01-01T00:00:02Z a\n")
+    second = FakeContainer("1970-01-01T00:00:02Z a\n1970-01-01T00:00:03Z b\n")
+    docker = make_docker(first, [], aiodocker.DockerError(500, {"message": "down"}), second)
+    logs = ContainerLogs(docker, "taramail", "dovecot", since=10**9, retry_delay=0)
+
+    result = await take(logs.lines(), 2)
+
+    assert result == ["a", "b"]
+    assert second.log_kwargs[0]["since"] == "2.000000000"
+
+
+async def test_container_logs_get_container_filters():
+    """The container should be found by its compose project and service labels."""
+    docker = make_docker([])
+    logs = ContainerLogs(docker, "taramail", "dovecot")
+
+    assert await logs.get_container() is None
+    filters = docker.containers.list.call_args.kwargs["filters"]
+    assert "com.docker.compose.project=taramail" in filters
+    assert "com.docker.compose.service=dovecot" in filters
+
+
+async def test_netfilter_service_watch_logs():
+    """Watching container logs should ban the address of a matching line from that service."""
+    netfilter = AsyncMock()
+    logs = Mock(service="postfix")
+
+    async def lines():
+        yield "Nov 30 12:00:00 test.local postfix/smtpd[1]: warning: non-SMTP command from unknown[1.2.3.4]: GET /"
+
+    logs.lines = lines
+    service = NetfilterService(netfilter, None)
+    await service.watch_logs(logs)
+
+    netfilter.ban.assert_called_once_with("1.2.3.4")

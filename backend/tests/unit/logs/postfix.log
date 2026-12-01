@@ -1,0 +1,9 @@
+# Captured from the postfix container log, the client address replaced with 203.0.113.1.
+# Each line starts with the rule id it should match, or - for none.
+3 Dec 01 04:18:37 test postfix/submission/smtpd[353]: warning: unknown[203.0.113.1]: SASL PLAIN authentication failed: (reason unavailable), sasl_username=nobody@example.com
+3 Dec 01 04:18:43 test postfix/submission/smtpd[353]: warning: unknown[203.0.113.1]: SASL LOGIN authentication failed: (reason unavailable), sasl_username=nobody@example.com
+4 Dec 01 04:18:02 test postfix/submission/smtpd[773]: warning: non-SMTP command from unknown[203.0.113.1]: GET / HTTP/1.1
+5 Dec 01 04:18:47 test postfix/postscreen[363]: NOQUEUE: reject: RCPT from [203.0.113.1]:54784: 550 5.5.1 Protocol error; from=<a@example.com>, to=<b@example.com>, proto=ESMTP, helo=<x>
+- Dec 01 04:18:43 test postfix/postscreen[363]: PREGREET 8 after 0 from [203.0.113.1]:54784: EHLO x\r\n
+- Dec 01 04:18:02 test postfix/submission/smtpd[773]: NOQUEUE: milter-reject: CONNECT from unknown[203.0.113.1]: 451 4.7.1 Service unavailable - try again later; proto=SMTP
+- Dec 01 04:08:18 test postfix/master[1]: daemon started -- version 3.10.13, configuration /opt/postfix/conf
