@@ -26,7 +26,6 @@ RUN addgroup -g 5000 vmail \
   coreutils \
   jq \
   lua \
-  lua-cjson \
   lua-sql-mysql \
   lua5.3-sql-mysql \
   icu-data-full \
