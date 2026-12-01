@@ -330,8 +330,6 @@ chown root:dovecot /etc/dovecot/sql/dovecot-dict-sql-sieve* /etc/dovecot/sql/dov
   /etc/dovecot/dovecot-master.passwd /etc/dovecot/sogo-sso.conf
 chmod 640 /etc/dovecot/sql/*.conf /etc/dovecot/lua/passwd-verify.lua \
   /etc/dovecot/dovecot-master.passwd /etc/dovecot/sogo-sso.conf
-# Nothing reads these: the plain master password must not stay in the checkout.
-rm -f /etc/sogo/sieve.creds /etc/sogo/sogo-sso.pass
 chown -R vmail:vmail /var/vmail/sieve
 chown -R vmail:vmail /var/volatile
 chown -R vmail:vmail /var/vmail_index
