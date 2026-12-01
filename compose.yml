@@ -378,7 +378,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   postfix-exporter:
-    image: ghcr.io/taradix/postfix_exporter:latest@sha256:4d073c8e2eb07384ee97baa810790383f855508e680a06b98bbce4153285d110
+    image: ghcr.io/hsn723/postfix_exporter:0.21.3@sha256:427eb62ad6f2a3e0393c9014ee83e4984537c2c4fd54cd32aad3d4e6bf0b477f
     depends_on:
       postfix:
         condition: service_healthy
