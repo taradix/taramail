@@ -522,7 +522,6 @@ async def get_sogo_auth(
         try:
             authenticated = await run_in_threadpool(manager.authenticate, username, password, context)
         except AuthDeniedError:
-            # Like mailcow, a denied login is logged, but not counted by netfilter.
             logger.warning("mail UI: Login denied for %s by %s", username, ip)
             raise HTTPException(401, "Invalid login") from None
 

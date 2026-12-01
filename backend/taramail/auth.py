@@ -61,7 +61,6 @@ class AuthMailboxBackend(AuthBackend):
                 MailboxModel.username == username,
             )
         )
-        # Like mailcow, a service with an access flag (eas, dav) must be allowed.
         if access := getattr(UserAttributesModel, f"{context.service}_access", None):
             query = query.add_columns(access).join(
                 UserAttributesModel, MailboxModel.username == UserAttributesModel.username,
