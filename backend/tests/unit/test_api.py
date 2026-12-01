@@ -309,7 +309,7 @@ def test_sogo_auth_invalid_reports_to_netfilter(api_app, unique):
     assert response.status_code == 401
     queue.publish.assert_called_once_with("F2B_CHANNEL", f"mail UI: Invalid password for {username} by 203.0.113.7")
     _channel, message = queue.publish.call_args.args
-    assert NetfilterService(None, None).match(message) == (1, "203.0.113.7")
+    assert NetfilterService(None, None).match(message, "F2B_CHANNEL") == (1, "203.0.113.7")
 
 
 def test_sogo_auth_denied_not_reported(api_app, unique):
