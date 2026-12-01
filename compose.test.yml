@@ -7,7 +7,11 @@ services:
   memcached:
     command: memcached -vv
 
+  # Production's config, included by one that forwards to public resolvers.
   unbound:
+    volumes:
+      - ./unbound/unbound.conf:/etc/unbound/unbound.main.conf:ro,Z
+      - ./unbound/unbound.test.conf:/etc/unbound/unbound.conf:ro,Z
     healthcheck:
       test: [ "CMD-SHELL", "exit 0" ]
       start_period: 0s
