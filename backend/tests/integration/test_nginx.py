@@ -37,3 +37,15 @@ def test_nginx_challenges_activesync_without_credentials(nginx_session):
         status_code=401,
         headers=has_entries({"WWW-Authenticate": 'Basic realm="SOGo"'}),
     ))
+
+
+@pytest.mark.parametrize("headers", [
+    {},
+    {"X-Forwarded-For": "192.168.1.10"},
+])
+def test_nginx_denies_api_from_docker_gateway(nginx_session, headers):
+    """Clients that appear as the Docker bridge gateway, like those through the userland proxy, should not reach the API."""
+    with pytest.raises(HTTPError) as error:
+        nginx_session.get("/api/domains", headers=headers)
+
+    assert_that(error.value.response, has_properties(status_code=403))
