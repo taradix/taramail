@@ -6,13 +6,6 @@ while ! mariadb-admin status --ssl=false --socket=/var/run/mysqld/mysqld.sock -u
   sleep 2
 done
 
-# Wait until port becomes free and send sig
-until ! nc -z taramail-sogo 20000;
-do
-  killall -TERM sogod
-  sleep 3
-done
-
 # Wait for the api to create _sogo_static_view, it also refreshes it on startup
 while [[ -z $(mariadb --skip-ssl --socket=/var/run/mysqld/mysqld.sock -u ${DBUSER} -p${DBPASS} ${DBNAME} -B -e "SELECT 'OK' FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = '_sogo_static_view'") ]]; do
   echo "Waiting for database initialization..."
@@ -121,5 +114,8 @@ rsync -a /usr/lib/GNUstep/SOGo/. /sogo_web/
 
 # Chown backup path
 chown -R sogo:sogo /sogo_backup
+
+# sogod runs as sogo and opens WOLogFile, the container stderr pipe that root owns
+chown sogo /dev/stderr
 
 exec gosu sogo /usr/sbin/sogod

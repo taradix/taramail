@@ -16,13 +16,7 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
   gnupg \
   mariadb-client \
   rsync \
-  supervisor \
-  syslog-ng \
-  syslog-ng-core \
-  syslog-ng-mod-redis \
   dirmngr \
-  netcat-traditional \
-  psmisc \
   wget \
   && dpkgArch="$(dpkg --print-architecture | awk -F- '{ print $NF }')" \
   && wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$dpkgArch" \
@@ -43,14 +37,8 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
 
 COPY bootstrap-sogo.sh \
   /
-COPY supervisord.conf \
-  /etc/supervisor/
-COPY syslog-ng.conf \
-  /etc/syslog-ng/
-COPY stop-supervisor.sh \
-  /usr/local/sbin/
 
 COPY docker-entrypoint.sh /
 ENTRYPOINT ["/docker-entrypoint.sh"]
 
-CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]
+CMD ["/bootstrap-sogo.sh"]
