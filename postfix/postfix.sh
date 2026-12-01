@@ -2,6 +2,11 @@
 
 trap "postfix stop" EXIT
 
+# The repo config is mounted read-only: work on a container-local copy, so the
+# generated files (SQL maps with credentials, myhostname) never reach the repo.
+mkdir -p /opt/postfix/conf
+cp -a /opt/postfix/conf-source/. /opt/postfix/conf/
+
 [[ ! -d /opt/postfix/conf/sql/ ]] && mkdir -p /opt/postfix/conf/sql/
 
 # Wait for MySQL to warm-up
@@ -352,10 +357,6 @@ query = SELECT goto FROM spamalias
   WHERE address = '%s'
     AND validity >= UNIX_TIMESTAMP()
 EOF
-
-# Reset main.cf
-sed -i '/Overrides/q' /opt/postfix/conf/main.cf
-echo >> /opt/postfix/conf/main.cf
 
 # Append user overrides
 echo -e "\n# User Overrides" >> /opt/postfix/conf/main.cf
