@@ -39,9 +39,6 @@ services:
   netfilter:
     build: backend
 
-  blackbox-exporter:
-    build: blackbox_exporter
-
   dovecot:
     build: dovecot
 
