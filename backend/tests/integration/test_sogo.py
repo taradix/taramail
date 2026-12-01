@@ -22,8 +22,8 @@ def test_sogo_service(sogo_service, unique):
 
 
 @pytest.mark.parametrize("creds_file, service, login", [
-    ("/etc/sogo-creds/cron.creds", "smtp", "{user}"),  # sogo-ealarms-notify
-    ("/etc/sogo-creds/sieve.creds", "sieve", "nobody@example.com*{user}"),  # sogo-tool update-autoreply
+    ("/etc/sogo/cron.creds", "smtp", "{user}"),  # sogo-ealarms-notify
+    ("/etc/sogo/sieve.creds", "sieve", "nobody@example.com*{user}"),  # sogo-tool update-autoreply
 ])
 def test_sogo_cron_creds(dovecot_service, sogo_service, creds_file, service, login):
     """The SOGo cron jobs should read their credentials as sogo, and Dovecot should accept them from SOGo."""

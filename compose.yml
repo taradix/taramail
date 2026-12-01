@@ -167,7 +167,7 @@ services:
       - ./dovecot/conf:/etc/dovecot:z
       - ./dovecot/templates:/templates:z
       - certbot-certs:/etc/letsencrypt:ro,z
-      - sogo-creds-vol-1:/etc/sogo-creds
+      - ./sogo/conf/:/etc/sogo/:z
       - vmail-vol-1:/var/vmail
       - vmail-index-vol-1:/var/vmail_index
       - crypt-vol-1:/mail_crypt/
@@ -532,7 +532,6 @@ services:
         condition: service_started
     volumes:
       - ./sogo/conf/:/etc/sogo/:z
-      - sogo-creds-vol-1:/etc/sogo-creds:ro
       - ./sogo/sogo.ico:/usr/lib/GNUstep/SOGo/WebServerResources/img/sogo.ico:z
       - mysql-socket-vol-1:/run/mysqld/
       - sogo-web-vol-1:/sogo_web
@@ -557,9 +556,9 @@ services:
       ofelia.job-exec.sogo_sessions.schedule: "@every 1m"
       ofelia.job-exec.sogo_sessions.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool -v expire-sessions $${SOGO_EXPIRE_SESSION} || exit 0\""
       ofelia.job-exec.sogo_ealarms.schedule: "@every 1m"
-      ofelia.job-exec.sogo_ealarms.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-ealarms-notify -p /etc/sogo-creds/cron.creds || exit 0\""
+      ofelia.job-exec.sogo_ealarms.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-ealarms-notify -p /etc/sogo/cron.creds || exit 0\""
       ofelia.job-exec.sogo_eautoreply.schedule: "@every 5m"
-      ofelia.job-exec.sogo_eautoreply.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool update-autoreply -p /etc/sogo-creds/sieve.creds || exit 0\""
+      ofelia.job-exec.sogo_eautoreply.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool update-autoreply -p /etc/sogo/sieve.creds || exit 0\""
       ofelia.job-exec.sogo_backup.schedule: "@every 24h"
       ofelia.job-exec.sogo_backup.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool backup /sogo_backup ALL || exit 0\""
     dns:
@@ -605,7 +604,6 @@ volumes:
   prometheus-data:
   redis-vol-1:
   rspamd-vol-1:
-  sogo-creds-vol-1:
   sogo-web-vol-1:
   sogo-userdata-backup-vol-1:
   vmail-vol-1:
