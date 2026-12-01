@@ -450,7 +450,11 @@ services:
     restart: always
 
   rspamd:
-    image: ghcr.io/taradix/taramail-rspamd:${IMAGE_TAG:-dev}
+    image: rspamd/rspamd:4.3.1
+    # Root to own the volume and the controller socket that dovecot and
+    # postfix use; rspamd drops to _rspamd itself.
+    user: root
+    command: [bash, -c, "chown -R _rspamd:_rspamd /var/lib/rspamd && chmod 755 /var/lib/rspamd && exec rspamd -f -u _rspamd -g _rspamd"]
     depends_on:
       api:
         condition: service_healthy
@@ -465,13 +469,16 @@ services:
       - ./rspamd/override.d/:/etc/rspamd/override.d:Z
       - ./rspamd/local.d/:/etc/rspamd/local.d:Z
       - ./rspamd/lua/:/etc/rspamd/lua/:ro,Z
+      # Replaces the stock settings, which live in $CONFDIR, not /etc/rspamd.
+      - ./rspamd/settings.conf:/usr/share/rspamd/config/settings.conf:ro,Z
       - rspamd-vol-1:/var/lib/rspamd
     environment:
-      - IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - EXTERNAL_RELAY_IPS=${EXTERNAL_RELAY_IPS:-}
+      - RSPAMD_IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
+      - RSPAMD_REDIS_PASSWORD=${REDIS_PASSWORD}
+      - RSPAMD_EXTERNAL_RELAY_IPS=${EXTERNAL_RELAY_IPS:-}
     networks:
       default:
+        ipv4_address: ${IPV4_NETWORK:-172.22.1}.252
         aliases:
           - taramail-rspamd
     restart: always

@@ -8,6 +8,6 @@ disable_monitoring = true;
 # In case a task times out (like DNS lookup), soft reject the message
 # instead of silently accepting the message without further processing.
 soft_reject_on_timeout = true;
-local_addrs = /etc/rspamd/custom/mail_networks.map;
+local_addrs = "{= env.IPV4_NETWORK =}.0/24";
 # Must not be lower than message_size_limit in postfix main.cf
 max_message = 134217728;
