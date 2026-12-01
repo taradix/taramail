@@ -15,6 +15,7 @@ from fastapi import (
     Request,
     Response,
 )
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.security import (
@@ -46,6 +47,7 @@ from taramail.alias import (
 )
 from taramail.auth import (
     AuthContext,
+    AuthDeniedError,
     AuthMailboxBackend,
     AuthManager,
 )
@@ -497,7 +499,13 @@ async def get_rspamd_error(request: Request, queue: QueueDep) -> None:
 security = HTTPBasic(auto_error=False)
 
 @app.get("/sogo-auth", include_in_schema=False)
-def get_sogo_auth(credentials: Annotated[HTTPBasicCredentials | None, Depends(security)], manager: AuthManagerDep, request: Request, response: Response) -> None:
+async def get_sogo_auth(
+    credentials: Annotated[HTTPBasicCredentials | None, Depends(security)],
+    manager: AuthManagerDep,
+    queue: QueueDep,
+    request: Request,
+    response: Response,
+) -> None:
     if credentials:
         ip = request.headers.get("X-Real-IP", request.client.host)
         original_uri = request.headers.get("X-Original-URI", "")
@@ -511,7 +519,17 @@ def get_sogo_auth(credentials: Annotated[HTTPBasicCredentials | None, Depends(se
         username = credentials.username
         password = credentials.password
         context = AuthContext(ip=ip, service=service)
-        if not manager.authenticate(username, password, context):
+        try:
+            authenticated = await run_in_threadpool(manager.authenticate, username, password, context)
+        except AuthDeniedError:
+            # Like mailcow, a denied login is logged, but not counted by netfilter.
+            logger.warning("mail UI: Login denied for %s by %s", username, ip)
+            raise HTTPException(401, "Invalid login") from None
+
+        if not authenticated:
+            message = f"mail UI: Invalid password for {username} by {ip}"
+            logger.warning(message)
+            await queue.publish("F2B_CHANNEL", message)
             raise HTTPException(401, "Invalid login")
 
         basic = b64encode(f"{username}:{password}".encode()).decode()

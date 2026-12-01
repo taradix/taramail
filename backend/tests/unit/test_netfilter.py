@@ -462,6 +462,10 @@ def test_main_help(stdout):
             " - password policy: 65535  grace: -1  expire: -1  bound: 0",
             "1.2.3.4",
         ),
+        (
+            "mail UI: Invalid password for x by 9.9.9.9\nmail UI: Invalid password for y by 1.2.3.4",
+            "1.2.3.4",
+        ),
     ],
 )
 def test_netfilter_service_match(message, expected):
