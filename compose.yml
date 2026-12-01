@@ -362,6 +362,8 @@ services:
         condition: service_healthy
       mysql:
         condition: service_healthy
+      postfix-tlspol:
+        condition: service_healthy
       redis:
         condition: service_started
       unbound:
@@ -410,6 +412,17 @@ services:
     command:
       - '--docker.enable'
       - '--docker.container.id=${COMPOSE_PROJECT_NAME:-taramail}-postfix-1'
+    restart: always
+
+  # MTA-STS and DANE policies for outbound mail. Bundles its own DNSSEC-validating resolver.
+  postfix-tlspol:
+    image: zuplu/postfix-tlspol:v1.14.5@sha256:120ac273bdb6ea9f9bb9796090bbc10f0c4c96c7a925a519cf906cd8794d438f
+    volumes:
+      - postfix-tlspol-vol-1:/data
+    networks:
+      default:
+        aliases:
+          - taramail-postfix-tlspol
     restart: always
 
   prometheus:
@@ -587,6 +600,7 @@ volumes:
   mysql-vol-1:
   mysql-socket-vol-1:
   postfix-vol-1:
+  postfix-tlspol-vol-1:
   prometheus-data:
   redis-vol-1:
   rspamd-vol-1:
