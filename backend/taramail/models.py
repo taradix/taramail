@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime as dt
+from typing import Literal, get_args
 
 from sqlalchemy import (
     BigInteger,
@@ -28,6 +29,9 @@ from sqlalchemy.schema import FetchedValue
 from sqlalchemy.sql import func
 
 from taramail.units import gibi
+
+# Mail to user+tag@domain is filed into a subfolder, gets the tag in its subject, or neither.
+TaggedMailHandler = Literal["subfolder", "subject", "none"]
 
 
 class ReprMixin:
@@ -580,5 +584,6 @@ class UserAttributesModel(SQLModel):
     sieve_access: Mapped[bool] = mapped_column(server_default="1")
     eas_access: Mapped[bool] = mapped_column(server_default="1")
     dav_access: Mapped[bool] = mapped_column(server_default="1")
+    tagged_mail_handler: Mapped[str] = mapped_column(Enum(*get_args(TaggedMailHandler)), server_default="none")
 
     __tablename__ = "user_attributes"

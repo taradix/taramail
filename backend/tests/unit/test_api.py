@@ -2,6 +2,7 @@
 
 from unittest.mock import AsyncMock
 
+import pytest
 from hamcrest import (
     assert_that,
     contains_string,
@@ -91,6 +92,50 @@ def test_api_mailboxes_post(api_app, unique):
     })
     response = api_app.get(f"/api/mailboxes/{username}")
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("handler", ["subject", "subfolder", "none"])
+def test_api_rspamd_taghandler(handler, api_app, unique):
+    """The rspamd tag handler should return the handler of the tagged recipient's mailbox."""
+    local_part, domain, password = unique("text"), unique("domain"), unique("password")
+    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+        "tagged_mail_handler": handler,
+    })
+    response = api_app.get("/rspamd/taghandler", headers={"Rcpt": f"{local_part}+tag@{domain}"})
+    assert response.text == handler
+
+
+def test_api_rspamd_taghandler_alias(api_app, unique):
+    """The rspamd tag handler should return the handler of the mailbox behind a tagged alias."""
+    local_part, domain, password = unique("text"), unique("domain"), unique("password")
+    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+        "tagged_mail_handler": "subject",
+    })
+    alias_local_part = unique("text")
+    api_app.post("/api/aliases", json={
+        "address": f"{alias_local_part}@{domain}",
+        "goto": f"{local_part}@{domain}",
+    })
+    response = api_app.get("/rspamd/taghandler", headers={"Rcpt": f"{alias_local_part}+tag@{domain}"})
+    assert response.text == "subject"
+
+
+def test_api_rspamd_taghandler_unknown(api_app, unique):
+    """The rspamd tag handler should return none for a recipient without a mailbox."""
+    domain = unique("domain")
+    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    response = api_app.get("/rspamd/taghandler", headers={"Rcpt": f"nobody+tag@{domain}"})
+    assert response.text == "none"
 
 
 def test_api_aliases_get(db_model, api_app, unique):

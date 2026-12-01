@@ -139,7 +139,6 @@ rspamd_config:register_symbol({
   callback = function(task)
     local util = require("rspamd_util")
     local rspamd_logger = require "rspamd_logger"
-    local redis_params = rspamd_parse_redis_server('taghandler')
     local rspamd_http = require "rspamd_http"
     local rcpts = task:get_recipients('smtp')
     local lua_util = require "lua_util"
@@ -170,65 +169,30 @@ rspamd_config:register_symbol({
       end
 
       local function http_callback(err_message, code, body, headers)
-        if body ~= nil and body ~= "" then
-          rspamd_logger.infox(rspamd_config, "expanding rcpt to \"%s\"", body)
-
-          local function tag_callback_subject(err, data)
-            if err or type(data) ~= 'string' then
-              rspamd_logger.infox(rspamd_config, "subject tag handler rcpt %s returned invalid or empty data (\"%s\") or error (\"%s\") - trying subfolder tag handler...", body, data, err)
-
-              local function tag_callback_subfolder(err, data)
-                if err or type(data) ~= 'string' then
-                  rspamd_logger.infox(rspamd_config, "subfolder tag handler for rcpt %s returned invalid or empty data (\"%s\") or error (\"%s\")", body, data, err)
-                  remove_mail_tag()
-                else
-                  rspamd_logger.infox("Add X-Mail-Tag header")
-                  task:set_milter_reply({
-                    add_headers = {['X-Mail-Tag'] = 'YES'}
-                  })
-                end
-              end
-
-              local redis_ret_subfolder = rspamd_redis_make_request(task,
-                redis_params, -- connect params
-                body, -- hash key
-                false, -- is write
-                tag_callback_subfolder, --callback
-                'HGET', -- command
-                {'RCPT_WANTS_SUBFOLDER_TAG', body} -- arguments
-              )
-              if not redis_ret_subfolder then
-                rspamd_logger.infox(rspamd_config, "cannot make request to load tag handler for rcpt")
-                remove_mail_tag()
-              end
-
-            else
-              rspamd_logger.infox("user wants subject modified for tagged mail")
-              local sbj = task:get_header('Subject')
-              new_sbj = '=?UTF-8?B?' .. tostring(util.encode_base64('[' .. tag .. '] ' .. sbj)) .. '?='
-              task:set_milter_reply({
-                remove_headers = {
-                  ['Subject'] = 1,
-                  ['X-Mail-Tag'] = 0
-                },
-                add_headers = {['Subject'] = new_sbj}
-              })
-            end
-          end
-
-          local redis_ret_subject = rspamd_redis_make_request(task,
-            redis_params, -- connect params
-            body, -- hash key
-            false, -- is write
-            tag_callback_subject, --callback
-            'HGET', -- command
-            {'RCPT_WANTS_SUBJECT_TAG', body} -- arguments
-          )
-          if not redis_ret_subject then
-            rspamd_logger.infox(rspamd_config, "cannot make request to load tag handler for rcpt")
-            remove_mail_tag()
-          end
-
+        if err_message or code ~= 200 then
+          rspamd_logger.infox(rspamd_config, "tag handler request failed (code %s): %s", code, err_message)
+          remove_mail_tag()
+          return
+        end
+        body = tostring(body)
+        if body == 'subject' then
+          rspamd_logger.infox("user wants subject modified for tagged mail")
+          local sbj = task:get_header('Subject')
+          new_sbj = '=?UTF-8?B?' .. tostring(util.encode_base64('[' .. tag .. '] ' .. sbj)) .. '?='
+          task:set_milter_reply({
+            remove_headers = {
+              ['Subject'] = 1,
+              ['X-Mail-Tag'] = 0
+            },
+            add_headers = {['Subject'] = new_sbj}
+          })
+        elseif body == 'subfolder' then
+          rspamd_logger.infox("Add X-Mail-Tag header")
+          task:set_milter_reply({
+            add_headers = {['X-Mail-Tag'] = 'YES'}
+          })
+        else
+          remove_mail_tag()
         end
       end
 
@@ -242,7 +206,7 @@ rspamd_config:register_symbol({
             else
               rspamd_http.request({
                 task=task,
-                url='http://taramail-api/rspamd/aliasexp',
+                url='http://taramail-api/rspamd/taghandler',
                 body='',
                 callback=http_callback,
                 headers={Rcpt=rcpt['addr']},

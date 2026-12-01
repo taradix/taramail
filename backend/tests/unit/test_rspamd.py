@@ -38,7 +38,7 @@ from taramail.rspamd import (
 )
 
 
-def test_rspamd_aliasexp_exand_alias(alias_manager, domain_manager, mailbox_manager, db_session, redis_store, unique):
+def test_rspamd_aliasexp_expand_alias(alias_manager, domain_manager, mailbox_manager, db_session, redis_store, unique):
     """Expanding an alias should return the mailbox for an alias."""
     domain = unique("domain")
     domain_create = DomainCreate(domain=domain)
