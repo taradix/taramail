@@ -40,10 +40,6 @@ RUN addgroup -g 5000 vmail \
   py3-jinja2 \
   py3-redis \
   redis \
-  syslog-ng \
-  syslog-ng-redis \
-  syslog-ng-json \
-  supervisor \
   tzdata \
   wget \
   dovecot \
@@ -62,10 +58,6 @@ RUN addgroup -g 5000 vmail \
   && chmod +x /usr/local/bin/gosu \
   && gosu nobody true
 
-COPY syslog-ng.conf \
-  /etc/syslog-ng/
-COPY supervisord.conf \
-  /etc/supervisor/
 COPY report-spam.sieve \
   report-ham.sieve \
   rspamd-pipe-ham \
@@ -76,10 +68,8 @@ COPY sa-rules.sh \
   quota_notify.py \
   optimize-fts.sh \
   /usr/local/bin/
-COPY stop-supervisor.sh \
-  /usr/local/sbin/
 
 COPY docker-entrypoint.sh /
 ENTRYPOINT ["/docker-entrypoint.sh"]
 
-CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]
+CMD ["/usr/sbin/dovecot", "-F"]

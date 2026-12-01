@@ -104,7 +104,7 @@ def dockerapi_session(dockerapi_service):
 @pytest.fixture(scope="session")
 def dovecot_service(compose_server, certbot_service):
     """Dovecot service fixture."""
-    server = compose_server("dovecot entered RUNNING state")
+    server = compose_server("starting up for")
     with server.run("dovecot") as service:
         yield service
 
