@@ -45,8 +45,5 @@ services:
   postfix:
     build: postfix
 
-  rspamd:
-    build: rspamd
-
   sogo:
     build: sogo

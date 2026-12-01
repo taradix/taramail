@@ -1,6 +1,1 @@
-custom/dovecot_trusted.map
-custom/mail_networks.map
-custom/rspamd_trusted.map
 custom/sa-rules
-local.d/external_relay.conf
-local.d/redis.conf
