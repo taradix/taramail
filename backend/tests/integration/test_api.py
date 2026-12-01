@@ -1,5 +1,6 @@
 """Integration tests for the API service."""
 
+import pytest
 from hamcrest import (
     assert_that,
     contains_string,
@@ -9,6 +10,7 @@ from hamcrest import (
     has_properties,
     starts_with,
 )
+from requests import HTTPError
 
 
 def test_api_domains(api_session, unique):
@@ -51,6 +53,43 @@ def test_api_mailboxes(api_session, unique):
         api_session.delete(f"/api/domains/{domain}")
 
     assert_that(response.json(), has_entries(username=username, name="test"))
+
+
+@pytest.mark.parametrize("uri, allowed", [
+    ("/Microsoft-Server-ActiveSync", False),
+    ("/SOGo/dav/", True),
+])
+def test_api_sogo_auth_service_access(api_session, unique, uri, allowed):
+    """sogo-auth should refuse a service whose access flag is off."""
+    local_part = unique("text")
+    domain = unique("domain")
+    password = unique("password")
+    username = f"{local_part}@{domain}"
+    api_session.post("/api/domains", json={
+        "domain": domain,
+        "restart_sogo": False,
+    })
+    api_session.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+        "eas_access": False,
+    })
+    try:
+        details = api_session.get(f"/api/mailboxes/{username}").json()
+        if allowed:
+            response = api_session.get("/sogo-auth", auth=(username, password), headers={"X-Original-URI": uri})
+            assert_that(response.headers, has_entries({"X-User": username}))
+        else:
+            with pytest.raises(HTTPError) as error:
+                api_session.get("/sogo-auth", auth=(username, password), headers={"X-Original-URI": uri})
+            assert_that(error.value.response, has_properties(status_code=401))
+    finally:
+        api_session.delete(f"/api/mailboxes/{username}")
+        api_session.delete(f"/api/domains/{domain}")
+
+    assert_that(details, has_entries(eas_access=False, dav_access=True))
 
 
 def test_api_aliases(api_session, unique):

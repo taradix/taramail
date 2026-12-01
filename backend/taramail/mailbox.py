@@ -80,6 +80,8 @@ class MailboxCreate(BaseModel):
     pop3_access: bool = True
     smtp_access: bool = True
     sieve_access: bool = True
+    eas_access: bool = True
+    dav_access: bool = True
     acl_spam_alias: bool = True
     acl_tls_policy: bool = True
     acl_spam_score: bool = True
@@ -123,6 +125,8 @@ class MailboxDetails(BaseModel):
     pop3_access: bool
     smtp_access: bool
     sieve_access: bool
+    eas_access: bool
+    dav_access: bool
     last_imap_login: dt | None
     last_smtp_login: dt | None
     last_pop3_login: dt | None
@@ -147,6 +151,8 @@ class MailboxUpdate(BaseModel):
     pop3_access: bool | None = None
     smtp_access: bool | None = None
     sieve_access: bool | None = None
+    eas_access: bool | None = None
+    dav_access: bool | None = None
     sender_acl: list[str] | None = None
     extended_sender_acl: list[str] | None = None
 
@@ -201,6 +207,8 @@ class MailboxManager:
             pop3_access=attributes.pop3_access,
             smtp_access=attributes.smtp_access,
             sieve_access=attributes.sieve_access,
+            eas_access=attributes.eas_access,
+            dav_access=attributes.dav_access,
             last_imap_login=last_logins.get("imap"),
             last_smtp_login=last_logins.get("smtp"),
             last_pop3_login=last_logins.get("pop3"),
@@ -290,6 +298,8 @@ class MailboxManager:
             pop3_access=mailbox_create.pop3_access,
             smtp_access=mailbox_create.smtp_access,
             sieve_access=mailbox_create.sieve_access,
+            eas_access=mailbox_create.eas_access,
+            dav_access=mailbox_create.dav_access,
             relayhost=mailbox_create.relayhost,
         )
         self.db.add_all([
