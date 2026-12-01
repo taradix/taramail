@@ -1,5 +1,6 @@
 """Integration tests for the rspamd service."""
 
+from email.header import decode_header, make_header
 from email.message import EmailMessage
 from pathlib import Path
 from textwrap import dedent
@@ -8,6 +9,7 @@ import pytest
 from hamcrest import (
     assert_that,
     equal_to,
+    has_entry,
     has_key,
     instance_of,
     not_,
@@ -238,3 +240,54 @@ def test_rspamd_keep_spam_behind_external_relay(rspamd_service, redis_store, sen
         assert retry(calling(action)).until(instance_of(str)) == expected
     finally:
         redis_store.hdel("KEEP_SPAM", "203.0.113.5")
+
+
+@pytest.mark.parametrize(
+    "handler, header, expected",
+    [
+        ("subject", "Subject", "[tag] Hello"),
+        ("subfolder", "X-Mail-Tag", "YES"),  # Dovecot's sieve files it into the tag folder.
+    ],
+)
+def test_rspamd_tagged_mail(api_session, rspamd_service, unique, handler, header, expected):
+    """Mail to user+tag@domain should be handled as the mailbox requested."""
+    local_part, domain, password = unique("text"), unique("domain"), unique("password")
+    username = f"{local_part}@{domain}"
+    api_session.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_session.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+        "tagged_mail_handler": handler,
+    })
+    email = dedent(f"""\
+        To: {local_part}+tag@{domain}
+        From: test@example.com
+        Subject: Hello
+
+        Empty
+    """)
+    # TAG_MAIL only runs for "no action", so raise the thresholds.
+    settings = (
+        '{"symbols_disabled": ["GREYLIST_CHECK", "GREYLIST_SAVE"],'
+        ' "actions": {"add header": 1000, "rewrite subject": 1000, "reject": 1000}}'
+    )
+    http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+
+    def milter(_http_session=http_session):
+        response = _http_session.post(
+            "/checkv2",
+            data=email,
+            headers={"Rcpt": f"{local_part}+tag@{domain}", "Settings": settings},
+        )
+        return response.json().get("milter", {})
+
+    try:
+        result = retry(calling(milter)).until(has_entry("add_headers", has_key(header)))
+    finally:
+        api_session.delete(f"/api/mailboxes/{username}")
+        api_session.delete(f"/api/domains/{domain}")
+
+    value = str(make_header(decode_header(result["add_headers"][header])))
+    assert value == expected

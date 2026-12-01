@@ -38,6 +38,7 @@ from taramail.models import (
     MailboxModel,
     SogoFolderInfoModel,
     SogoQuickContactModel,
+    UserAttributesModel,
 )
 from taramail.schemas import (
     AliasStr,
@@ -320,6 +321,14 @@ class RspamdAliasexp:
             return final_mailboxes.pop()
 
         return ""
+
+    def get_tag_handler(self, rcpt: EmailStr) -> str:
+        """Return how the mailbox behind rcpt handles tagged mail: subfolder, subject or none."""
+        username = self.expand_alias(rcpt)
+        return self.db.scalar(
+            select(UserAttributesModel.tagged_mail_handler)
+            .where(UserAttributesModel.username == username)
+        ) or "none"
 
     def _get_gotos(self, email: EmailStr) -> list[str]:
         """Get initial goto addresses for the recipient."""

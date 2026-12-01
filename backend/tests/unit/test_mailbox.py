@@ -234,3 +234,27 @@ def test_mailox_manager_delete_mailbox(domain, alias_manager, mailbox_manager, u
     assert_that(aliases, contains_exactly(has_properties(goto=external)))
     with pytest.raises(MailboxNotFoundError):
         mailbox_manager.get_mailbox_details(mailbox.username)
+
+
+@pytest.mark.parametrize("handler", ["subject", "subfolder", "none"])
+def test_mailbox_manager_update_tagged_mail_handler(handler, username, mailbox_manager):
+    """Updating the tagged mail handler should store it in the user attributes."""
+    mailbox_manager.update_mailbox(username, MailboxUpdate(tagged_mail_handler=handler))
+    mailbox_manager.update_mailbox(username, MailboxUpdate(name="unchanged handler"))
+
+    assert mailbox_manager.get_mailbox_details(username).tagged_mail_handler == handler
+
+
+def test_mailbox_manager_create_mailbox_tagged_mail_handler(domain, mailbox_manager, unique):
+    """Creating a mailbox should store its tagged mail handler, defaulting to none."""
+    password = unique("password")
+    mailbox_create = MailboxCreate(
+        local_part=unique("text"),
+        domain=domain,
+        password=password,
+        password2=password,
+    )
+    mailbox = mailbox_manager.create_mailbox(mailbox_create)
+    mailbox_manager.db.flush()
+
+    assert mailbox_manager.get_mailbox_details(mailbox.username).tagged_mail_handler == "none"

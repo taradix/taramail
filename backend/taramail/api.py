@@ -481,6 +481,14 @@ def get_rspamd_aliasexp(request: Request, aliasexp: RspamdAliasexpDep) -> Respon
     return Response(content=content, media_type="text/plain")
 
 
+@app.get("/rspamd/taghandler", include_in_schema=False)
+def get_rspamd_taghandler(request: Request, aliasexp: RspamdAliasexpDep) -> Response:
+    """Get how the recipient's mailbox handles tagged mail."""
+    rcpt = request.headers.get("Rcpt")
+    content = aliasexp.get_tag_handler(rcpt)
+    return Response(content=content, media_type="text/plain")
+
+
 @app.get("/rspamd/bcc", include_in_schema=False)
 def get_rspamd_bcc(request: Request, bcc: RspamdBccDep) -> Response:
     """Get BCC destination for recipient or sender."""

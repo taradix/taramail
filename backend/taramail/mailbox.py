@@ -1,5 +1,6 @@
 import re
 from datetime import datetime as dt
+from typing import Literal
 
 from attrs import Factory, define, field
 from pydantic import (
@@ -61,6 +62,9 @@ class MailboxValidationError(MailboxError):
     """Raised when a mailbox is invalid."""
 
 
+TaggedMailHandler = Literal["subfolder", "subject", "none"]
+
+
 class MailboxCreate(BaseModel):
 
     local_part: str = Field(..., min_length=1)
@@ -81,6 +85,7 @@ class MailboxCreate(BaseModel):
     sieve_access: bool = True
     eas_access: bool = True
     dav_access: bool = True
+    tagged_mail_handler: TaggedMailHandler = "none"
     acl_spam_alias: bool = True
     acl_tls_policy: bool = True
     acl_spam_score: bool = True
@@ -126,6 +131,7 @@ class MailboxDetails(BaseModel):
     sieve_access: bool
     eas_access: bool
     dav_access: bool
+    tagged_mail_handler: TaggedMailHandler
     last_imap_login: dt | None
     last_smtp_login: dt | None
     last_pop3_login: dt | None
@@ -152,6 +158,7 @@ class MailboxUpdate(BaseModel):
     sieve_access: bool | None = None
     eas_access: bool | None = None
     dav_access: bool | None = None
+    tagged_mail_handler: TaggedMailHandler | None = None
     sender_acl: list[str] | None = None
     extended_sender_acl: list[str] | None = None
 
@@ -208,6 +215,7 @@ class MailboxManager:
             sieve_access=attributes.sieve_access,
             eas_access=attributes.eas_access,
             dav_access=attributes.dav_access,
+            tagged_mail_handler=attributes.tagged_mail_handler,
             last_imap_login=last_logins.get("imap"),
             last_smtp_login=last_logins.get("smtp"),
             last_pop3_login=last_logins.get("pop3"),
@@ -299,6 +307,7 @@ class MailboxManager:
             sieve_access=mailbox_create.sieve_access,
             eas_access=mailbox_create.eas_access,
             dav_access=mailbox_create.dav_access,
+            tagged_mail_handler=mailbox_create.tagged_mail_handler,
             relayhost=mailbox_create.relayhost,
         )
         self.db.add_all([

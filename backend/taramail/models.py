@@ -580,5 +580,6 @@ class UserAttributesModel(SQLModel):
     sieve_access: Mapped[bool] = mapped_column(server_default="1")
     eas_access: Mapped[bool] = mapped_column(server_default="1")
     dav_access: Mapped[bool] = mapped_column(server_default="1")
+    tagged_mail_handler: Mapped[str] = mapped_column(Enum("subfolder", "subject", "none"), server_default="none")
 
     __tablename__ = "user_attributes"
