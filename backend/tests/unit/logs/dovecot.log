@@ -5,3 +5,6 @@
 - 2026-12-01 04:17:54 auth-worker(nobody@example.com,203.0.113.1)<111><yOV4z4ph+q6sHQEB>: request [1]: Info: lua: Password mismatch (SHA1 of given password: a4b48a) - trying the next passdb
 - 2026-12-01 04:18:41 auth-worker(nobody@example.com,203.0.113.1)<111>: request [8]: Info: empty-lua: Password mismatch (SHA1 of given password: a4b48a)
 - 2026-12-01 04:08:19 master: Info: Dovecot v2.4.5 (0cbb641e3e) starting up for imap, sieve, lmtp, pop3
+6 2026-12-01 12:26:40 imap-login: Info: Login aborted: Logged out (auth failed, 1 attempts in 2 secs) (auth_failed): user=<x?2026-12-01 04:17:56 imap-login: Info: Login aborted: Logged out (auth faile...>, method=PLAIN, rip=203.0.113.1, lip=172.29.1.250, TLS, session=<buhWo5Fh0O2sHQEB>
+6 2026-12-01 12:28:17 imap-login: Info: Login aborted: Logged out (auth failed, 2 attempts in 8 secs) (auth_failed): user=<nomaster@mail.local>, method=PLAIN, rip=203.0.113.1, lip=172.29.1.250, TLS, session=<NZzCqJFhosesHQEB>
+- 2026-12-01 12:28:15 auth(nomaster@mail.local,203.0.113.1,sasl:plain,master)<NZzCqJFhosesHQEB>: Info: master: unknown user (SHA1 of given password: a4b48a)

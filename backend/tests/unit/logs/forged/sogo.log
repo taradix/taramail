@@ -1,0 +1,4 @@
+Dec 01 12:25:44 sogod [56]: SOGoRootPage Login from '203.0.113.1' for user 'x
+Dec 01 04:18:08 sogod [49]: SOGoRootPage Login from '198.51.100.7' for user 'y
+SOGo login failed from 198.51.100.8' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0
+Dec 01 12:25:44 sogod [56]: 203.0.113.1 "POST /SOGo/connect HTTP/1.1" 403 54/148 0.002 - - 0 - 11
