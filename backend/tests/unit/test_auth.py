@@ -13,6 +13,7 @@ from taramail.auth import (
 from taramail.models import (
     DomainModel,
     MailboxModel,
+    UserAttributesModel,
 )
 from taramail.password import hash_password
 
@@ -48,6 +49,27 @@ def test_auth_mailbox_backend_failure(domain_attrs, mailbox_attrs, auth_context,
     backend = AuthMailboxBackend(db_session)
     result = backend.authenticate(mailbox.username, password, auth_context)
     assert result is False
+
+
+@pytest.mark.parametrize("service, attributes, expected", [
+    ("eas", {"eas_access": True}, True),
+    ("eas", {"eas_access": False}, False),
+    ("eas", {"dav_access": False}, True),
+    ("dav", {"dav_access": True}, True),
+    ("dav", {"dav_access": False}, False),
+    ("dav", {"eas_access": False}, True),
+    ("api", {"eas_access": False, "dav_access": False}, True),
+])
+def test_auth_mailbox_backend_service_access(service, attributes, expected, db_model, db_session, unique):
+    """A service with an access flag should only authenticate when the flag is set."""
+    password = unique("password")
+    domain = db_model(DomainModel)
+    mailbox = db_model(MailboxModel, domain=domain.domain, password=hash_password(password))
+    db_model(UserAttributesModel, username=mailbox.username, **attributes)
+    backend = AuthMailboxBackend(db_session)
+    context = AuthContext(ip=unique("ip"), service=service)
+    result = backend.authenticate(mailbox.username, password, context)
+    assert result is expected
 
 
 def test_auth_manager_authenticate_success(auth_context, unique):
