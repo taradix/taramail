@@ -1,4 +1,4 @@
-FROM python:3.13.18-alpine AS base
+FROM python:3.15.1-alpine AS base
 # Links the ghcr package to the repository.
 LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
