@@ -108,9 +108,14 @@ echo '    </dict>
 chown sogo:sogo -R /var/lib/sogo/
 chmod 600 /var/lib/sogo/GNUstep/Defaults/sogod.plist
 
-# Rsync web content
+# Rsync web content from where the package installed it (multiarch path on trixie)
 echo "Syncing web content with named volume"
-rsync -a /usr/lib/GNUstep/SOGo/. /sogo_web/
+SOGO_LIB=$(dpkg -L sogo | grep -m1 '/GNUstep/SOGo/WebServerResources$')
+if [ -z "${SOGO_LIB}" ]; then
+  echo "SOGo WebServerResources not found in the sogo package" >&2
+  exit 1
+fi
+rsync -a --delete "$(dirname "${SOGO_LIB}")/." /sogo_web/
 
 # Chown backup path
 chown -R sogo:sogo /sogo_backup
