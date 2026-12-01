@@ -31,16 +31,17 @@ check: $(NODE_MODULES)
 	@echo "==> Linting docker compose files..."
 	@npm run lint
 
+# The images of the checked-out commit, which CI tagged with its SHA.
+deploy undeploy: export IMAGE_TAG ?= $(shell git rev-parse HEAD)
+
 .PHONY: deploy
 deploy:
-	@echo "==> Pulling external images..."
+	@echo "==> Pulling images..."
 	@docker compose pull --quiet
-	@echo "==> Building images..."
-	@docker compose build --pull
 	@echo "==> Stopping and recreating services..."
 	@docker compose up --detach --remove-orphans --wait
-	@echo "==> Removing dangling images..."
-	@docker image prune --force
+	@echo "==> Removing unused images older than a week..."
+	@docker image prune --all --force --filter "until=168h"
 	@echo "==> Deployment complete!"
 	@docker compose ps
 

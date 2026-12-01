@@ -1,5 +1,6 @@
-ARG PYTHON_VERSION=3.15.1
-FROM python:${PYTHON_VERSION}-alpine AS base
+FROM python:3.13.10-alpine AS base
+# Links the ghcr package to the repository.
+LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1

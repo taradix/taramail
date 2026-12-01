@@ -1,8 +1,10 @@
+# Development overrides on top of compose.test.yml: builds the images from
+# source and reloads the Python services on change. CI builds with it too.
 name: taramail-test
-include:
-  - path: ./taracert/compose.dev.yml
+
 services:
   api:
+    build: backend
     volumes:
       - ./backend/taramail:/app/taramail
       - ./backend/alembic:/app/alembic
@@ -10,6 +12,7 @@ services:
       sh -c "alembic upgrade head && python -m taramail.sogo && exec uvicorn --host=0.0.0.0 --port=80 taramail.api:app --log-config=/app/log-config.dev.yaml --reload"
 
   custom-exporter:
+    build: backend
     volumes:
       - ./backend/taramail:/app/taramail
     environment:
@@ -17,24 +20,44 @@ services:
     command: uvicorn --host=0.0.0.0 --port=80 taramail.exporter:app --reload
 
   dockerapi:
+    build: backend
     volumes:
       - ./backend/taramail:/app/taramail
     environment:
       - LOG_LEVEL=DEBUG
     command: uvicorn --host=0.0.0.0 --port=80 taramail.dockerapi:app --reload
 
-  memcached:
-    command: memcached -vv
-
   socketmap:
+    build: backend
     volumes:
       - ./backend/taramail:/app/taramail
     command: socketmap --log-level debug
 
-  unbound:
-    healthcheck:
-      test: [ "CMD-SHELL", "exit 0" ]
-      start_period: 0s
-      interval: 1s
-      timeout: 1s
-      retries: 1
+  dmarc:
+    build: backend
+
+  netfilter:
+    build: backend
+
+  blackbox-exporter:
+    build: blackbox_exporter
+
+  dovecot:
+    build: dovecot
+
+  postfix:
+    build: postfix
+
+  # The exporter's Dockerfile is in its own repository, the submodule, so
+  # the label that links its ghcr package to this one is added here.
+  postfix-exporter:
+    build:
+      context: postfix_exporter
+      labels:
+        org.opencontainers.image.source: https://github.com/taradix/taramail
+
+  rspamd:
+    build: rspamd
+
+  sogo:
+    build: sogo

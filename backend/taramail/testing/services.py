@@ -1,10 +1,10 @@
 """Service fixtures."""
 
-import sys
+import os
 from functools import partial
 
 import pytest
-from pytest_xdocker.compose import ComposeServer, find_compose_files
+from pytest_xdocker.compose import ComposeServer
 
 from taramail.http import HTTPSession
 
@@ -15,9 +15,6 @@ def env_vars():
 
     Static because they are persisted in volumes, e.g. mysql-vol-1.
     """
-    v = sys.version_info
-    python_version = f"{v.major}.{v.minor}.{v.micro}"
-
     return {
         "DBDRIVER": "mysql",
         "DBNAME": "test",
@@ -28,7 +25,6 @@ def env_vars():
         "REDIS_PASSWORD": "test",
         "GENERATE_DHPARAMS": "1",
         "SERVER_HOSTNAME": "test.local",
-        "PYTHON_VERSION": python_version,
         "EXTERNAL_RELAY_IPS": "192.0.2.1",
     }
 
@@ -49,10 +45,15 @@ def env_file(env_vars, request):
 
 @pytest.fixture(scope="session")
 def compose_server(env_file, process, request):
+    """Compose server built from source, or for the prebuilt images tagged IMAGE_TAG."""
+    root = request.config.rootpath.parent
+    names = ["compose.yml", "compose.test.yml"]
+    if not os.environ.get("IMAGE_TAG"):
+        names.append("compose.dev.yml")
     return partial(
         ComposeServer,
         env_file=env_file,
-        compose_files=find_compose_files(request.config.rootdir),
+        compose_files=[root / name for name in names],
         process=process,
     )
 

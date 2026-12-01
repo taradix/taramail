@@ -16,24 +16,30 @@ jobs:
       - name: Set up Node environment
         uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version-file: .nvmrc
 
       - name: Set up Python environment
-        uses: ./.github/actions/setup-uv-env
+        uses: taradix/.github/actions/setup-uv-env@8a737c0ea39f51253de49d7216947592f1ce1cd9 # v2
         with:
           extras: check
-          python-version: "3.15"
           working-directory: backend
 
       - name: Run check target
         run: make check
 
+  images:
+    permissions:
+      contents: read
+      packages: write
+    uses: taradix/.github/.github/workflows/build-images.yml@8a737c0ea39f51253de49d7216947592f1ce1cd9 # v2
+
+  # Tests the images build-images pushed for the commit (IMAGE_TAG),
+  # without compose.dev.yml.
   backend-test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ['3.13', '3.14', '3.15']
-      fail-fast: false
+    needs: images
+    env:
+      IMAGE_TAG: ${{ github.sha }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -41,52 +47,28 @@ jobs:
           submodules: true
 
       - name: Set up Python environment
-        uses: ./.github/actions/setup-uv-env
+        uses: taradix/.github/actions/setup-uv-env@8a737c0ea39f51253de49d7216947592f1ce1cd9 # v2
         with:
           extras: test
-          python-version: ${{ matrix.python-version }}
           working-directory: backend
 
       - name: Run backend test target
         working-directory: backend
         run: make test
 
-      - name: "Upload coverage data"
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-data-${{ matrix.python-version }}
-          path: backend/.coverage.*
-          if-no-files-found: ignore
-          include-hidden-files: true
-
-  backend-coverage:
-    runs-on: ubuntu-latest
-    needs: backend-test
-
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-
-      - name: Set up Python environment
-        uses: ./.github/actions/setup-uv-env
-        with:
-          extras: test
-          python-version: "3.15"
-          working-directory: backend
-
-      - name: Download coverage data
-        uses: actions/download-artifact@v8
-        with:
-          path: backend
-          pattern: coverage-data-*
-          merge-multiple: true
-
       - name: Run coverage target
+        working-directory: backend
         run: make coverage
 
-      - name: Upload HTML report if check failed.
+      - name: Upload HTML report on failure
         uses: actions/upload-artifact@v7
         with:
           name: backend-report
-          path: htmlcov
+          path: backend/htmlcov
         if: ${{ failure() }}
+
+  server-deploy:
+    if: github.event_name == 'push'
+    needs: [check, backend-test]
+    uses: ./.github/workflows/server-deploy.yml
+    secrets: inherit

@@ -25,5 +25,12 @@
   "automergeType": "pr",
   "automergeStrategy": "squash",
   "platformAutomerge": false,
-  "recreateWhen": "always"
+  "recreateWhen": "always",
+  "packageRules": [
+    {
+      "description": "The image's Python and the .python-version that uv and CI use move together.",
+      "matchDepNames": ["python"],
+      "groupName": "python"
+    }
+  ]
 }

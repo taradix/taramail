@@ -1,14 +1,9 @@
-x-build-args: &python-build-args
-  PYTHON_VERSION: ${PYTHON_VERSION:-3.13.10}
 name: taramail
 include:
   - path: ./taracert/compose.yml
 services:
   api:
-    build:
-      context: backend
-      args:
-        <<: *python-build-args
+    image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
     depends_on:
       dockerapi:
         condition: service_started
@@ -45,7 +40,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   blackbox-exporter:
-    build: blackbox_exporter
+    image: ghcr.io/taradix/taramail-blackbox-exporter:${IMAGE_TAG:-dev}
     volumes:
       - ./blackbox_exporter/config.yml.template:/etc/blackbox_exporter/config.yml.template:ro
     environment:
@@ -76,10 +71,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   custom-exporter:
-    build:
-      context: backend
-      args:
-        <<: *python-build-args
+    image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
     depends_on:
       mysql:
         condition: service_healthy
@@ -101,10 +93,7 @@ services:
     restart: always
 
   dmarc:
-    build:
-      context: backend
-      args:
-        <<: *python-build-args
+    image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
     depends_on:
       dovecot:
         condition: service_started
@@ -133,10 +122,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   dockerapi:
-    build:
-      context: backend
-      args:
-        <<: *python-build-args
+    image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
@@ -153,7 +139,7 @@ services:
       - label=disable
 
   dovecot:
-    build: dovecot
+    image: ghcr.io/taradix/taramail-dovecot:${IMAGE_TAG:-dev}
     depends_on:
       certbot:
         condition: service_healthy
@@ -271,10 +257,7 @@ services:
     restart: always
 
   netfilter:
-    build:
-      context: backend
-      args:
-        <<: *python-build-args
+    image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
     volumes:
       - /lib/modules:/lib/modules:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -355,7 +338,7 @@ services:
       - label=disable
 
   postfix:
-    build: postfix
+    image: ghcr.io/taradix/taramail-postfix:${IMAGE_TAG:-dev}
     depends_on:
       api:
         condition: service_healthy
@@ -395,7 +378,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   postfix-exporter:
-    build: postfix_exporter
+    image: ghcr.io/taradix/taramail-postfix-exporter:${IMAGE_TAG:-dev}
     depends_on:
       postfix:
         condition: service_healthy
@@ -469,7 +452,7 @@ services:
     restart: always
 
   rspamd:
-    build: rspamd
+    image: ghcr.io/taradix/taramail-rspamd:${IMAGE_TAG:-dev}
     depends_on:
       api:
         condition: service_healthy
@@ -500,10 +483,7 @@ services:
     stop_grace_period: 30s
 
   socketmap:
-    build:
-      context: backend
-      args:
-        <<: *python-build-args
+    image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
     depends_on:
       mysql:
         condition: service_healthy
@@ -524,7 +504,7 @@ services:
     restart: always
 
   sogo:
-    build: sogo
+    image: ghcr.io/taradix/taramail-sogo:${IMAGE_TAG:-dev}
     depends_on:
       api:
         condition: service_healthy
