@@ -469,7 +469,8 @@ services:
       - ./rspamd/override.d/:/etc/rspamd/override.d:Z
       - ./rspamd/local.d/:/etc/rspamd/local.d:Z
       - ./rspamd/lua/:/etc/rspamd/lua/:ro,Z
-      - ./rspamd/settings.conf:/etc/rspamd/settings.conf:ro,Z
+      # Replaces the stock settings, which live in $CONFDIR, not /etc/rspamd.
+      - ./rspamd/settings.conf:/usr/share/rspamd/config/settings.conf:ro,Z
       - rspamd-vol-1:/var/lib/rspamd
     environment:
       - RSPAMD_IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
