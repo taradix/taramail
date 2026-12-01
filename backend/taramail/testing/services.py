@@ -23,7 +23,6 @@ def env_vars():
         "DBROOT": "test",
         "SKIP_FTS": "y",
         "REDIS_PASSWORD": "test",
-        "GENERATE_DHPARAMS": "1",
         "SERVER_HOSTNAME": "test.local",
         "EXTERNAL_RELAY_IPS": "192.0.2.1",
     }
