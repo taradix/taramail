@@ -473,14 +473,6 @@ def get_rspamd_settings(request: Request, settings: RspamdSettingsDep) -> Respon
     })
 
 
-@app.get("/rspamd/aliasexp", include_in_schema=False)
-def get_rspamd_aliasexp(request: Request, aliasexp: RspamdAliasexpDep) -> Response:
-    """Expand email alias to final mailbox recipient."""
-    rcpt = request.headers.get("Rcpt")
-    content = aliasexp.expand_alias(rcpt)
-    return Response(content=content, media_type="text/plain")
-
-
 @app.get("/rspamd/taghandler", include_in_schema=False)
 def get_rspamd_taghandler(request: Request, aliasexp: RspamdAliasexpDep) -> Response:
     """Get how the recipient's mailbox handles tagged mail."""
