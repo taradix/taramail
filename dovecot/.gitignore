@@ -6,6 +6,6 @@ conf/extra.conf
 conf/lua
 conf/mail_plugins*
 conf/shared_namespace.conf
-conf/sni.conf
+conf/sogo-sso.conf
 conf/sogo_trusted_ip.conf
 conf/sql

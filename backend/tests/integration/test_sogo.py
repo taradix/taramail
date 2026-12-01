@@ -1,9 +1,15 @@
 """Integration tests for the SOGo service."""
 
+from subprocess import CalledProcessError
+
+import pytest
 from hamcrest import (
     assert_that,
     contains_string,
+    equal_to,
 )
+from pytest_xdocker.docker import docker
+from pytest_xdocker.retry import retry
 
 from taramail.http import HTTPSession
 
@@ -13,3 +19,21 @@ def test_sogo_service(sogo_service, unique):
     http_session = HTTPSession(f"http://{sogo_service.ip}:20000/")
     response = http_session.get("/SOGo.index")
     assert_that(response.text, contains_string("SOGo Groupware"))
+
+
+@pytest.mark.parametrize("creds_file, service, login", [
+    ("/etc/sogo/cron.creds", "smtp", "{user}"),  # sogo-ealarms-notify
+    ("/etc/sogo/sieve.creds", "sieve", "nobody@example.com*{user}"),  # sogo-tool update-autoreply
+])
+def test_sogo_cron_creds(dovecot_service, sogo_service, creds_file, service, login):
+    """The SOGo cron jobs should read their credentials as sogo, and Dovecot should accept them from SOGo."""
+    read = docker.exec_(sogo_service.name).with_command("gosu", "sogo", "cat", creds_file)
+    user, password = retry(read.execute).catching(CalledProcessError).strip().split(":", 1)
+    mode = docker.exec_(sogo_service.name).with_command("stat", "-c", "%a", creds_file).execute()
+    assert_that(mode.strip(), equal_to("640"))
+
+    auth = docker.exec_(dovecot_service.name).with_command(
+        "doveadm", "auth", "test", "-x", f"service={service}", "-x", f"rip={sogo_service.ip}",
+        login.format(user=user), password,
+    )
+    assert_that(auth.execute(), contains_string("auth succeeded"))

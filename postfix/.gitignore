@@ -1,4 +1,3 @@
 conf/custom_postscreen_whitelist.cidr
 conf/custom_transport.pcre
 conf/extra.cf
-conf/sql
