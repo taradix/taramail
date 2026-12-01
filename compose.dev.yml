@@ -48,14 +48,6 @@ services:
   postfix:
     build: postfix
 
-  # The exporter's Dockerfile is in its own repository, the submodule, so
-  # the label that links its ghcr package to this one is added here.
-  postfix-exporter:
-    build:
-      context: postfix_exporter
-      labels:
-        org.opencontainers.image.source: https://github.com/taradix/taramail
-
   rspamd:
     build: rspamd
 

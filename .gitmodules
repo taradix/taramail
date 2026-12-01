@@ -1,6 +1,3 @@
-[submodule "postfix_exporter"]
-	path = postfix_exporter
-	url = git@github.com:taradix/postfix_exporter.git
 [submodule "taracert"]
 	path = taracert
 	url = git@github.com:taradix/taracert.git

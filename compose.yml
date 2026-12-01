@@ -378,7 +378,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   postfix-exporter:
-    image: ghcr.io/taradix/taramail-postfix-exporter:${IMAGE_TAG:-dev}
+    image: ghcr.io/taradix/postfix_exporter:latest@sha256:4d073c8e2eb07384ee97baa810790383f855508e680a06b98bbce4153285d110
     depends_on:
       postfix:
         condition: service_healthy
