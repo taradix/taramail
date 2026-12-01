@@ -247,12 +247,5 @@ smtp_address_preference = any
 ###############
 parent_domain_matches_subdomains = debug_peer_list,fast_flush_domains,mynetworks,qmqpd_authorized_clients
 
-# DO NOT EDIT ANYTHING BELOW #
-
-
-# User Overrides
-
-
-# User Overrides
-myhostname = mail.taram.ca
+# postfix.sh appends myhostname and extra.cf below at startup, put overrides in extra.cf.
 

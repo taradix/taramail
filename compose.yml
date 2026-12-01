@@ -367,7 +367,7 @@ services:
       unbound:
         condition: service_healthy
     volumes:
-      - ./postfix/conf:/opt/postfix/conf:z
+      - ./postfix/conf:/opt/postfix/conf-source:ro,z
       - certbot-certs:/etc/letsencrypt:ro,z
       - postfix-vol-1:/var/spool/postfix
       - rspamd-vol-1:/var/lib/rspamd
