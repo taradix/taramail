@@ -27,6 +27,9 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
     | tar -xO ./etc/apt/trusted.gpg.d/axis-archive-keyring.gpg > /usr/share/keyrings/axis-archive-keyring.gpg \
   && rm /tmp/axis-archive-keyring.deb \
   && echo "deb [signed-by=/usr/share/keyrings/axis-archive-keyring.gpg] ${SOGO_DEBIAN_REPOSITORY} ${DEBIAN_RELEASE} sogo-v5" > /etc/apt/sources.list.d/sogo.list \
+  # Pinned before the package creates it: dovecot gives this gid read access to the cron credentials.
+  && groupadd --system --gid 999 sogo \
+  && useradd --system --uid 999 --gid sogo --home-dir /var/lib/sogo --shell /usr/sbin/nologin sogo \
   && apt-get update && apt-get install -y --no-install-recommends \
     sogo \
     sogo-activesync \
