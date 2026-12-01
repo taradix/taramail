@@ -149,6 +149,10 @@ scrape_configs:
     static_configs:
       - targets: ['taramail-postfix-exporter:9154']
 
+  - job_name: 'postfix-tlspol'
+    static_configs:
+      - targets: ['taramail-postfix-tlspol:8642']
+
   - job_name: 'prometheus'
     static_configs:
       - targets: ['taramail-prometheus:9090']
