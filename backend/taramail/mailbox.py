@@ -27,7 +27,6 @@ from taramail.models import (
     BccMapsModel,
     DomainModel,
     FilterconfModel,
-    ImapsyncModel,
     MailboxModel,
     Quota2Model,
     Quota2ReplicaModel,
@@ -396,7 +395,6 @@ class MailboxManager:
         ))
         self.db.execute(delete(UserAclModel).where(UserAclModel.username == username))
         self.db.execute(delete(SpamaliasModel).where(SpamaliasModel.goto == username))
-        self.db.execute(delete(ImapsyncModel).where(ImapsyncModel.user2 == username))
         self.db.execute(delete(FilterconfModel).where(FilterconfModel.object == username))
         self.db.execute(delete(BccMapsModel).where(BccMapsModel.local_dest == username))
 

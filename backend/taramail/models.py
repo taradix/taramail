@@ -4,7 +4,6 @@ import re
 from datetime import datetime as dt
 
 from sqlalchemy import (
-    TIMESTAMP,
     BigInteger,
     DateTime,
     Enum,
@@ -166,44 +165,6 @@ class FilterconfModel(TimestampMixin, SQLModel):
 
     __tablename__ = "filterconf"
     __table_args__ = (Index("filterconf_object_key", object),)  # noqa: A003
-
-
-class ImapsyncModel(TimestampMixin, SQLModel):
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    user2: Mapped[str] = mapped_column(String(255))
-    host1: Mapped[str] = mapped_column(String(255))
-    authmech1: Mapped[str] = mapped_column(Enum("PLAIN", "LOGIN", "CRAM-MD5"), server_default="PLAIN")
-    regextrans2: Mapped[str] = mapped_column(String(255), server_default="")
-    authmd51: Mapped[bool] = mapped_column(server_default="0")
-    domain2: Mapped[str] = mapped_column(String(255), server_default="")
-    subfolder2: Mapped[str] = mapped_column(String(255), server_default="")
-    user1: Mapped[str] = mapped_column(String(255))
-    password1: Mapped[str] = mapped_column(String(255))
-    exclude: Mapped[str] = mapped_column(String(500), server_default="")
-    maxage: Mapped[int] = mapped_column(server_default="0")
-    mins_interval: Mapped[int] = mapped_column(server_default="0")
-    maxbytespersecond: Mapped[str] = mapped_column(String(5), server_default="0")
-    port1: Mapped[int] = mapped_column()
-    enc1: Mapped[str] = mapped_column(Enum("TLS", "SSL", "PLAIN"), server_default="TLS")
-    delete2duplicates: Mapped[bool] = mapped_column(server_default="1")
-    delete1: Mapped[bool] = mapped_column(server_default="0")
-    delete2: Mapped[bool] = mapped_column(server_default="0")
-    automap: Mapped[bool] = mapped_column(server_default="0")
-    skipcrossduplicates: Mapped[bool] = mapped_column(server_default="0")
-    custom_params: Mapped[str] = mapped_column(String(512), server_default="")
-    timeout1: Mapped[int] = mapped_column(server_default="600")
-    timeout2: Mapped[int] = mapped_column(server_default="600")
-    subscribeall: Mapped[bool] = mapped_column(server_default="1")
-    dry: Mapped[bool] = mapped_column(server_default="0")
-    is_running: Mapped[bool] = mapped_column(server_default="0")
-    returned_text: Mapped[str | None] = mapped_column(Text)
-    last_run: Mapped[int | None] = mapped_column(TIMESTAMP)
-    success: Mapped[bool | None] = mapped_column()
-    exit_status: Mapped[str | None] = mapped_column(String(50))
-    active: Mapped[bool] = mapped_column(server_default="0")
-
-    __tablename__ = "imapsync"
 
 
 class MailboxModel(TimestampMixin, SQLModel):
