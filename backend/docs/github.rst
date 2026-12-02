@@ -30,7 +30,6 @@ details about the server:
 * SSH_USER: user name to access the server
 * SSH_HOST: hostname/ip-address of your server
 * WORK_DIR: path to the directory containing the repository
-* MAIN_BRANCH: name of the main branch (mostly main)
 
 Connect server to GitHub
 ------------------------
