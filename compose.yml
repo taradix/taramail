@@ -314,7 +314,7 @@ services:
         aliases:
           - taramail-nginx-exporter
     command:
-      - '-nginx.scrape-uri=http://taramail-nginx/nginx_status'
+      - '-nginx.scrape-uri=http://taramail-nginx:8080/nginx_status'
     restart: always
 
   ofelia:
