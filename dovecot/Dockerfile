@@ -1,4 +1,4 @@
-FROM alpine:3.24
+FROM alpine:3.25
 # Links the ghcr package to the repository.
 LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
@@ -29,7 +29,7 @@ RUN addgroup -g 5000 vmail \
   jq \
   lua \
   lua-sql-mysql \
-  lua5.3-sql-mysql \
+  lua5.4-sql-mysql \
   icu-data-full \
   mariadb-connector-c \
   gcompat \
