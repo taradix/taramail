@@ -31,8 +31,6 @@ check: $(NODE_MODULES)
 	@echo "==> Linting docker compose files..."
 	@npm run lint
 
-# Deploys recreate only the services whose image, definition or config files
-# changed: https://github.com/taradix/taramatic
 # renovate: datasource=github-releases depName=taradix/taramatic
 TARAMATIC_VERSION := v0.0.3
 TARAMATIC := .bin/taramatic-$(TARAMATIC_VERSION)
