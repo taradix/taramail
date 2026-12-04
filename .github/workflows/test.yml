@@ -19,7 +19,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Set up Python environment
-        uses: taradix/.github/actions/setup-uv-env@d65ea053b827247c3088e166f2c7e76591da1d68 # v2
+        uses: taradix/.github/actions/setup-uv-env@e40f48da6b93211dd29fd5084d6fa018fae4d409 # v2
         with:
           extras: check
           working-directory: backend
@@ -31,15 +31,15 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: taradix/.github/.github/workflows/build-images.yml@d65ea053b827247c3088e166f2c7e76591da1d68 # v2
+    uses: taradix/.github/.github/workflows/build-images.yml@e40f48da6b93211dd29fd5084d6fa018fae4d409 # v2
+    with:
+      tag: ${{ github.sha }}-candidate
 
-  # Tests the images build-images pushed for the commit (IMAGE_TAG),
-  # without compose.dev.yml.
   backend-test:
     runs-on: ubuntu-latest
     needs: images
     env:
-      IMAGE_TAG: ${{ github.sha }}
+      IMAGE_TAG: ${{ needs.images.outputs.tag }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -47,7 +47,7 @@ jobs:
           submodules: true
 
       - name: Set up Python environment
-        uses: taradix/.github/actions/setup-uv-env@d65ea053b827247c3088e166f2c7e76591da1d68 # v2
+        uses: taradix/.github/actions/setup-uv-env@e40f48da6b93211dd29fd5084d6fa018fae4d409 # v2
         with:
           extras: test
           working-directory: backend
@@ -67,8 +67,21 @@ jobs:
           path: backend/htmlcov
         if: ${{ failure() }}
 
+  # After the tests, pass or fail: gives the candidates the commit SHA when
+  # they passed on main, and removes the -candidate tags either way.
+  promote:
+    if: always()
+    needs: [images, check, backend-test]
+    permissions:
+      contents: read
+      packages: write
+    uses: taradix/.github/.github/workflows/promote-images.yml@e40f48da6b93211dd29fd5084d6fa018fae4d409 # v2
+    with:
+      from: ${{ needs.images.outputs.tag }}
+      promote: ${{ github.event_name == 'push' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+
   server-deploy:
     if: github.event_name == 'push'
-    needs: [check, backend-test]
+    needs: [check, backend-test, promote]
     uses: ./.github/workflows/server-deploy.yml
     secrets: inherit

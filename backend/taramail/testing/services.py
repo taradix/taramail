@@ -4,7 +4,7 @@ import os
 from functools import partial
 
 import pytest
-from pytest_xdocker.compose import ComposeServer
+from pytest_xdocker.compose import ComposeServer, PullPolicy
 
 from taramail.http import HTTPSession
 
@@ -25,6 +25,9 @@ def env_vars():
         "REDIS_PASSWORD": "test",
         "SERVER_HOSTNAME": "test.local",
         "EXTERNAL_RELAY_IPS": "192.0.2.1",
+        "CERT_SELF_SIGNED": "1",
+        "MEMCACHED_ARGS": "-vv",
+        "UNBOUND_CONF": "unbound.test.conf",
     }
 
 
@@ -45,14 +48,13 @@ def env_file(env_vars, request):
 @pytest.fixture(scope="session")
 def compose_server(env_file, process, request):
     """Compose server built from source, or for the prebuilt images tagged IMAGE_TAG."""
-    root = request.config.rootpath.parent
-    names = ["compose.yml", "compose.test.yml"]
-    if not os.environ.get("IMAGE_TAG"):
-        names.append("compose.dev.yml")
+    image_tag = os.environ.get("IMAGE_TAG")
     return partial(
         ComposeServer,
         env_file=env_file,
-        compose_files=[root / name for name in names],
+        compose_files=[request.config.rootpath.parent / "compose.yml"],
+        build=not image_tag,
+        pull=PullPolicy.MISSING if image_tag else None,
         process=process,
     )
 

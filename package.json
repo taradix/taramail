@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "lint": "dclint --fix compose.yml compose.test.yml compose.dev.yml"
+    "lint": "dclint --fix compose*.yml"
   },
   "devDependencies": {
     "dclint": "^3.1.0"

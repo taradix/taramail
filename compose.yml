@@ -1,9 +1,13 @@
-name: taramail
+# Safe anywhere: development and tests use this file alone, building the
+# images from source. Production adds its overrides with COMPOSE_FILE in
+# its .env.
+name: taramail-dev
 include:
   - path: ./taracert/compose.yml
 services:
   api:
     image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
+    build: backend
     depends_on:
       dockerapi:
         condition: service_started
@@ -25,7 +29,6 @@ services:
       - REDIS_PASSWORD=${REDIS_PASSWORD}
     networks:
       default:
-        ipv4_address: ${IPV4_NETWORK:-172.22.1}.241
         aliases:
           - taramail-api
     command: >
@@ -38,6 +41,14 @@ services:
       timeout: 5s
     dns:
       - ${IPV4_NETWORK:-172.22.1}.254
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./backend/taramail
+          target: /app/taramail
+        - action: sync+restart
+          path: ./backend/alembic
+          target: /app/alembic
 
   blackbox-exporter:
     image: prom/blackbox-exporter:v0.29.1
@@ -70,6 +81,7 @@ services:
 
   custom-exporter:
     image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
+    build: backend
     depends_on:
       mysql:
         condition: service_healthy
@@ -89,9 +101,15 @@ services:
           - taramail-custom-exporter
     command: uvicorn --host=0.0.0.0 --port=80 taramail.exporter:app --log-config=/app/log-config.yaml
     restart: always
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./backend/taramail
+          target: /app/taramail
 
   dmarc:
     image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
+    build: backend
     depends_on:
       dovecot:
         condition: service_started
@@ -121,6 +139,7 @@ services:
 
   dockerapi:
     image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
+    build: backend
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
@@ -135,9 +154,15 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
     security_opt:
       - label=disable
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./backend/taramail
+          target: /app/taramail
 
   dovecot:
     image: ghcr.io/taradix/taramail-dovecot:${IMAGE_TAG:-dev}
+    build: dovecot
     depends_on:
       certbot:
         condition: service_healthy
@@ -210,6 +235,8 @@ services:
       default:
         aliases:
           - taramail-memcached
+    # The tests set -vv, for the "server listening" line their fixture waits for.
+    command: memcached ${MEMCACHED_ARGS:-}
     restart: always
 
   mysql:
@@ -256,6 +283,7 @@ services:
 
   netfilter:
     image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
+    build: backend
     volumes:
       - /lib/modules:/lib/modules:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -297,7 +325,6 @@ services:
       - '${HTTPS_BIND:-}:${HTTPS_PORT:-443}:443'
     networks:
       default:
-        ipv4_address: ${IPV4_NETWORK:-172.22.1}.240
         aliases:
           - taramail-nginx
     restart: always
@@ -337,6 +364,7 @@ services:
 
   postfix:
     image: ghcr.io/taradix/taramail-postfix:${IMAGE_TAG:-dev}
+    build: postfix
     depends_on:
       api:
         condition: service_healthy
@@ -489,6 +517,7 @@ services:
 
   socketmap:
     image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
+    build: backend
     depends_on:
       mysql:
         condition: service_healthy
@@ -507,9 +536,15 @@ services:
           - taramail-socketmap
     command: socketmap
     restart: always
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./backend/taramail
+          target: /app/taramail
 
   sogo:
     image: ghcr.io/taradix/taramail-sogo:${IMAGE_TAG:-dev}
+    build: sogo
     depends_on:
       api:
         condition: service_healthy
@@ -553,8 +588,11 @@ services:
 
   unbound:
     image: alpinelinux/unbound:latest@sha256:0e9b0f32430f92bbc71af89aa900e97737b113fb29b9ba2f22cecd8d40a7ab41
+    # The tests use unbound.test.conf, which includes unbound.main.conf and
+    # forwards to public resolvers.
     volumes:
-      - ./unbound/unbound.conf:/etc/unbound/unbound.conf:ro,Z
+      - ./unbound/unbound.conf:/etc/unbound/unbound.main.conf:ro,Z
+      - ./unbound/${UNBOUND_CONF:-unbound.conf}:/etc/unbound/unbound.conf:ro,Z
     networks:
       default:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.254
@@ -571,8 +609,6 @@ services:
 networks:
   default:
     driver: bridge
-    driver_opts:
-      com.docker.network.bridge.name: br-taramail
     ipam:
       driver: default
       config:
