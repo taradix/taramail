@@ -316,7 +316,6 @@ services:
         condition: service_started
     volumes:
       - backend-docs:/usr/share/nginx/html/docs:ro
-      - certbot-www:/web:ro,z
       - certbot-certs:/etc/letsencrypt:ro,z
       - ./nginx/conf.d/:/etc/nginx/conf.d/:ro,z
       - sogo-web-vol-1:/usr/lib/GNUstep/SOGo/
