@@ -15,6 +15,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: taradix/.github/.github/workflows/cleanup-images.yml@e40f48da6b93211dd29fd5084d6fa018fae4d409 # v2
+    uses: taradix/.github/.github/workflows/cleanup-images.yml@c079c897759d3f16d109670e6ddeeab770eb4ffa # v2
     with:
       dry-run: ${{ github.event_name == 'pull_request' }}
