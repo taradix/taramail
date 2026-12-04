@@ -39,7 +39,7 @@ deploy:
 	@echo "==> Pulling images..."
 	@docker compose pull --quiet
 	@echo "==> Stopping and recreating services..."
-	@docker compose up --detach --remove-orphans --wait
+	@docker compose up --detach --remove-orphans --wait --no-build
 	@echo "==> Removing unused images older than a week..."
 	@docker image prune --all --force --filter "until=168h"
 	@echo "==> Deployment complete!"
