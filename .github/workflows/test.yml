@@ -19,7 +19,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Set up Python environment
-        uses: taradix/.github/actions/setup-uv-env@c079c897759d3f16d109670e6ddeeab770eb4ffa # v2
+        uses: taradix/.github/actions/setup-uv-env@2f952f638f9423d4811cd8d041c4c644565e0f22 # v2
         with:
           extras: check
           working-directory: backend
@@ -27,27 +27,26 @@ jobs:
       - name: Run check target
         run: make check
 
-  images:
+  # Builds the images, runs the tests against them, and on main pushes those
+  # same images as candidates for promote.
+  backend-test:
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    uses: taradix/.github/.github/workflows/build-images.yml@c079c897759d3f16d109670e6ddeeab770eb4ffa # v2
-    with:
-      tag: ${{ github.sha }}-candidate
-
-  backend-test:
-    runs-on: ubuntu-latest
-    needs: images
     env:
-      IMAGE_TAG: ${{ needs.images.outputs.tag }}
+      IMAGE_TAG: ${{ github.sha }}-candidate
     steps:
       - name: Check out
         uses: actions/checkout@v7
         with:
           submodules: true
 
+      - name: Build images
+        uses: taradix/.github/actions/build-images@2f952f638f9423d4811cd8d041c4c644565e0f22 # v2
+
       - name: Set up Python environment
-        uses: taradix/.github/actions/setup-uv-env@c079c897759d3f16d109670e6ddeeab770eb4ffa # v2
+        uses: taradix/.github/actions/setup-uv-env@2f952f638f9423d4811cd8d041c4c644565e0f22 # v2
         with:
           extras: test
           working-directory: backend
@@ -60,6 +59,10 @@ jobs:
         working-directory: backend
         run: make coverage
 
+      - name: Push images
+        if: github.event_name == 'push'
+        uses: taradix/.github/actions/push-images@2f952f638f9423d4811cd8d041c4c644565e0f22 # v2
+
       - name: Upload HTML report on failure
         uses: actions/upload-artifact@v7
         with:
@@ -67,18 +70,19 @@ jobs:
           path: backend/htmlcov
         if: ${{ failure() }}
 
-  # After the tests, pass or fail: gives the candidates the commit SHA when
-  # they passed on main, and removes the -candidate tags either way.
+  # Once every job passed on main, gives the candidates the commit SHA for
+  # server-deploy. A failed job leaves them for a re-run, and cleanup-images
+  # deletes them after 30 days, GitHub's re-run window.
   promote:
-    if: always()
-    needs: [images, check, backend-test]
+    if: github.event_name == 'push'
+    needs: [check, backend-test]
     permissions:
       contents: read
       packages: write
-    uses: taradix/.github/.github/workflows/promote-images.yml@c079c897759d3f16d109670e6ddeeab770eb4ffa # v2
+    uses: taradix/.github/.github/workflows/promote-images.yml@2f952f638f9423d4811cd8d041c4c644565e0f22 # v2
     with:
-      from: ${{ needs.images.outputs.tag }}
-      promote: ${{ github.event_name == 'push' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      from: ${{ github.sha }}-candidate
+      promote: true
 
   server-deploy:
     if: github.event_name == 'push'
