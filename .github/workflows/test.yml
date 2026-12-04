@@ -82,7 +82,6 @@ jobs:
     uses: taradix/.github/.github/workflows/promote-images.yml@2f952f638f9423d4811cd8d041c4c644565e0f22 # v2
     with:
       from: ${{ github.sha }}-candidate
-      promote: true
 
   server-deploy:
     if: github.event_name == 'push'
