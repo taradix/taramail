@@ -31,15 +31,28 @@ check: $(NODE_MODULES)
 	@echo "==> Linting docker compose files..."
 	@npm run lint
 
+# Deploys recreate only the services whose image, definition or config files
+# changed: https://github.com/taradix/taramatic
+# renovate: datasource=github-releases depName=taradix/taramatic
+TARAMATIC_VERSION := v0.0.3
+TARAMATIC := .bin/taramatic-$(TARAMATIC_VERSION)
+
+$(TARAMATIC):
+	@echo "==> Downloading taramatic $(TARAMATIC_VERSION)..."
+	@mkdir -p .bin
+	@rm -f .bin/taramatic-*
+	@curl -sSfL https://github.com/taradix/taramatic/releases/download/$(TARAMATIC_VERSION)/taramatic_linux_$$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz | tar -xz -C .bin taramatic
+	@mv .bin/taramatic $@
+
 # The images of the checked-out commit, which CI tagged with its SHA.
 deploy undeploy: export IMAGE_TAG ?= $(shell git rev-parse HEAD)
 
 .PHONY: deploy
-deploy:
+deploy: $(TARAMATIC)
 	@echo "==> Pulling images..."
 	@docker compose pull --quiet
-	@echo "==> Stopping and recreating services..."
-	@docker compose up --detach --remove-orphans --wait --no-build
+	@echo "==> Recreating changed services..."
+	@$(TARAMATIC) deploy --detach --remove-orphans --wait --no-build
 	@echo "==> Removing unused images older than a week..."
 	@docker image prune --all --force --filter "until=168h"
 	@echo "==> Deployment complete!"

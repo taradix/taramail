@@ -6,3 +6,6 @@ node_modules/
 
 # pytest-xprocess cache
 .xprocess/
+
+# Downloaded tools, like taramatic
+.bin/
