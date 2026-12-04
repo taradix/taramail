@@ -1,5 +1,0 @@
-# Captured from the sogo container log, the client address replaced with 203.0.113.1.
-# Each line starts with the rule id it should match, or - for none.
-7 Dec 01 04:18:08 sogod [49]: SOGoRootPage Login from '203.0.113.1' for user 'nobody@example.com' might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0
-- Dec 01 04:18:08 sogod [49]: [ERROR] <0x0x564aefdb3230[SOGoUserManager]> No authentication sources defined - nobody will be able to login. Check your defaults.
-- Dec 01 04:20:32 sogod [51]: 203.0.113.1 "POST /SOGo/connect HTTP/1.1" 403 54/111 0.005 - - 384K - 12
