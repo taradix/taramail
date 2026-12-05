@@ -21,16 +21,23 @@ services:
       - ./rspamd/custom/:/etc/rspamd/custom:z
       - backend-docs:/app/docs/html:ro
       - mysql-socket-vol-1:/run/mysqld/
+      - ./sogo/conf/:/etc/sogo/:ro,z
     environment:
       - DBDRIVER=mysql
       - DBNAME=${DBNAME}
       - DBUSER=${DBUSER}
       - DBPASS=${DBPASS}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - SERVER_HOSTNAME=${SERVER_HOSTNAME}
+      - KEYCLOAK_URL=${KEYCLOAK_URL}
+      - KEYCLOAK_REALM=${KEYCLOAK_REALM}
+      - KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_ID}
+      - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET}
     networks:
       default:
         aliases:
           - taramail-api
+      taramid:
     command: >
       sh -c "alembic upgrade head && python -m taramail.sogo && exec uvicorn --host=0.0.0.0 --port=80 taramail.api:app --log-config=/app/log-config.yaml"
     restart: always
@@ -612,6 +619,7 @@ networks:
       driver: default
       config:
         - subnet: ${IPV4_NETWORK:-172.22.1}.0/24
+  taramid:
 
 volumes:
   backend-docs:

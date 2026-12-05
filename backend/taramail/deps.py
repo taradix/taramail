@@ -1,9 +1,12 @@
 """FastAPI dependencies."""
 
+import os
 from functools import partial
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends
+from keycloak import KeycloakOpenID
 from taraqueue import Queue
 from taraqueue.redis import RedisQueue
 
@@ -32,3 +35,22 @@ StoreDep = Annotated[Store, Depends(get_store)]
 
 get_memcached = partial(MemcachedStore.from_host, "memcached")
 MemcachedDep = Annotated[Store, Depends(get_memcached)]
+
+
+def get_keycloak_openid():
+    return KeycloakOpenID(
+        # urljoin keeps the path of KEYCLOAK_URL only with a trailing slash.
+        server_url=os.environ["KEYCLOAK_URL"].rstrip("/") + "/",
+        realm_name=os.environ["KEYCLOAK_REALM"],
+        client_id=os.environ["KEYCLOAK_CLIENT_ID"],
+        client_secret_key=os.environ["KEYCLOAK_CLIENT_SECRET"],
+    )
+
+KeycloakOpenIDDep = Annotated[KeycloakOpenID, Depends(get_keycloak_openid)]
+
+
+def get_sogo_creds():
+    """File of the password that Dovecot accepts for any mailbox from SOGo, generated on each start."""
+    return Path("/etc/sogo/cron.creds")
+
+SogoCredsDep = Annotated[Path, Depends(get_sogo_creds)]

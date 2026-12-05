@@ -39,6 +39,24 @@ def test_nginx_challenges_activesync_without_credentials(nginx_session):
     ))
 
 
+def test_nginx_redirects_sogo_to_sso_login(nginx_session):
+    """The webmail without an SSO session should redirect to the Keycloak sign-in, not SOGo's form."""
+    response = nginx_session.get("/SOGo/", allow_redirects=False)
+
+    assert_that(response, has_properties(
+        status_code=302,
+        headers=has_entries(location=ends_with("/sso/login")),
+    ))
+
+
+def test_nginx_challenges_dav_without_credentials(nginx_session):
+    """DAV requests without credentials should still get a 401, not the sign-in redirect."""
+    with pytest.raises(HTTPError) as error:
+        nginx_session.request("PROPFIND", "/SOGo/dav/", allow_redirects=False)
+
+    assert_that(error.value.response, has_properties(status_code=401))
+
+
 @pytest.mark.parametrize("headers", [
     {},
     {"X-Forwarded-For": "192.168.1.10"},

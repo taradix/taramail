@@ -1,5 +1,6 @@
 import re
 from datetime import datetime as dt
+from uuid import UUID
 
 from attrs import Factory, define, field
 from pydantic import (
@@ -135,6 +136,7 @@ class MailboxDetails(BaseModel):
     last_sso_login: dt | None
     sender_acl: list[str]
     extended_sender_acl: list[str]
+    keycloak_id: UUID | None
 
 
 class MailboxUpdate(BaseModel):
@@ -158,6 +160,7 @@ class MailboxUpdate(BaseModel):
     tagged_mail_handler: TaggedMailHandler | None = None
     sender_acl: list[str] | None = None
     extended_sender_acl: list[str] | None = None
+    keycloak_id: UUID | None = None
 
 
 @define(frozen=True)
@@ -219,6 +222,7 @@ class MailboxManager:
             last_sso_login=last_logins.get("SSO"),
             sender_acl=self._get_sender_acl(username, external=False),
             extended_sender_acl=self._get_sender_acl(username, external=True),
+            keycloak_id=mailbox.keycloak_id,
         )
 
     def get_mailboxes(self) -> list[MailboxModel]:
@@ -333,6 +337,8 @@ class MailboxManager:
         if mailbox_update.name is not None:
             mailbox.name = mailbox_update.name
 
+        mailbox.keycloak_id = self._get_keycloak_id(mailbox, mailbox_update)
+
         if mailbox_update.active is not None:
             alias = self.db.scalars(
                 select(AliasModel)
@@ -416,6 +422,20 @@ class MailboxManager:
         self.store.hdel("RL_VALUE", username)
 
         # TODO: oauth
+
+    def _get_keycloak_id(self, mailbox: MailboxModel, mailbox_update: MailboxUpdate) -> str | None:
+        """Return the keycloak_id of the update, which None unlinks, or the current one when it has none."""
+        if "keycloak_id" not in mailbox_update.model_fields_set:
+            return mailbox.keycloak_id
+
+        keycloak_id = mailbox_update.keycloak_id
+        if keycloak_id and self.db.scalar(
+            select(MailboxModel.username)
+            .where(MailboxModel.keycloak_id == str(keycloak_id), MailboxModel.username != mailbox.username)
+        ):
+            raise MailboxValidationError(f"Keycloak account {keycloak_id} is linked to another mailbox")
+
+        return keycloak_id and str(keycloak_id)
 
     def _get_sender_acl(self, username: EmailStr, external: bool) -> list[str]:
         return list(self.db.scalars(

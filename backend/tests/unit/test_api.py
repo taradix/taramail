@@ -1,6 +1,9 @@
 """Unit tests for the api module."""
 
+import uuid
+from base64 import b64encode
 from unittest.mock import AsyncMock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from hamcrest import (
@@ -23,6 +26,35 @@ from taramail.models import (
     MailboxModel,
 )
 from taramail.netfilter import NetfilterService
+from taramail.sso import (
+    SESSION_COOKIE,
+    STATE_COOKIE,
+)
+
+
+@pytest.fixture
+def mailbox_username(api_app, unique):
+    """Username of a new mailbox."""
+    local_part, domain, password = unique("text"), unique("domain"), unique("password")
+    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+    })
+    return f"{local_part}@{domain}"
+
+
+def sso_login(api_app, keycloak_openid, sub):
+    """Sign in through /sso and return the callback response."""
+    response = api_app.get("/sso/login", follow_redirects=False)
+    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    return api_app.get(
+        "/sso/callback",
+        params={"code": keycloak_openid.login(sub), "state": state},
+        follow_redirects=False,
+    )
 
 
 def test_api_domains_get(db_model, api_app):
@@ -303,9 +335,10 @@ def test_api_delete_password_policy(api_app):
     assert_that(response.json(), has_entries(length=8))
 
 
-def test_sogo_auth_empty(api_app, unique):
-    """Getting sogo auth with empty credentials should return X-headers."""
-    response = api_app.get("/sogo-auth")
+@pytest.mark.parametrize("original_uri", ["/SOGo/dav/", "/Microsoft-Server-ActiveSync"])
+def test_sogo_auth_empty(original_uri, api_app):
+    """Getting sogo auth for DAV or EAS without credentials should return empty X-headers."""
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": original_uri})
     assert_that(response.headers, has_entries({
         "X-User": "",
         "X-Auth": "",
@@ -384,6 +417,116 @@ def test_sogo_auth_denied_not_reported(api_app, unique):
 
     assert response.status_code == 401
     queue.publish.assert_not_called()
+
+
+def test_sogo_auth_web_without_session(api_app):
+    """Getting sogo auth for the webmail without credentials or session should return 403."""
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    assert response.status_code == 403
+
+
+def test_sogo_auth_session(api_app, keycloak_openid, mailbox_username):
+    """Getting sogo auth with an SSO session should return its mailbox with the SOGo password."""
+    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, keycloak_openid, sub)
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    basic = b64encode(f"{mailbox_username}:sso-password".encode()).decode()
+    assert_that(response.headers, has_entries({
+        "X-User": mailbox_username,
+        "X-Auth": f"Basic {basic}",
+        "X-Auth-Type": "Basic",
+    }))
+
+
+def test_sogo_auth_unknown_session(api_app):
+    """Getting sogo auth for the webmail with an unknown session should return 403."""
+    api_app.cookies.set(SESSION_COOKIE, "unknown")
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    assert response.status_code == 403
+
+
+def test_sso_login(api_app):
+    """Starting an SSO login should redirect to Keycloak and set the state cookie."""
+    response = api_app.get("/sso/login", follow_redirects=False)
+    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    assert response.cookies[STATE_COOKIE] == state
+
+
+def test_sso_callback_state_mismatch(api_app, keycloak_openid, mailbox_username):
+    """A callback whose state is not the one of the browser's cookie should return 400."""
+    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    api_app.get("/sso/login", follow_redirects=False)
+    response = api_app.get("/sso/callback", params={"code": keycloak_openid.login(sub), "state": "other"})
+    assert response.status_code == 400
+
+
+def test_sso_callback(api_app, keycloak_openid, mailbox_username):
+    """A callback of an account with a mailbox should redirect to SOGo with a session cookie."""
+    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    response = sso_login(api_app, keycloak_openid, sub)
+    assert response.headers["location"] == "/SOGo/"
+    assert_that(response.cookies, has_key(SESSION_COOKIE))
+
+
+def test_sso_callback_links_mailbox(api_app, keycloak_openid, mailbox_username):
+    """The first callback by verified email should link the account to the mailbox."""
+    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, keycloak_openid, sub)
+    response = api_app.get(f"/api/mailboxes/{mailbox_username}")
+    assert response.json()["keycloak_id"] == sub
+
+
+def test_sso_callback_refused(api_app, keycloak_openid, mailbox_username):
+    """A callback of an account outside the mail groups should return 403."""
+    sub = keycloak_openid.add_user(groups=[], email=mailbox_username, email_verified=True)
+    response = sso_login(api_app, keycloak_openid, sub)
+    assert response.status_code == 403
+
+
+def test_sso_callback_invalid_code(api_app):
+    """A callback with a code Keycloak does not know should return 400."""
+    response = api_app.get("/sso/login", follow_redirects=False)
+    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    response = api_app.get("/sso/callback", params={"code": "unknown", "state": state})
+    assert response.status_code == 400
+
+
+def test_sso_logout(api_app, keycloak_openid, mailbox_username):
+    """Logging out should end the SSO session."""
+    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, keycloak_openid, sub)
+    api_app.get("/sso/logout", follow_redirects=False)
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    assert response.status_code == 403
+
+
+def test_api_mailboxes_put_keycloak_id(api_app, mailbox_username):
+    """Putting a keycloak_id should link the mailbox to the account."""
+    keycloak_id = str(uuid.uuid4())
+    response = api_app.put(f"/api/mailboxes/{mailbox_username}", json={"keycloak_id": keycloak_id})
+    assert response.json()["keycloak_id"] == keycloak_id
+
+
+def test_api_mailboxes_put_keycloak_id_none(api_app, mailbox_username):
+    """Putting a null keycloak_id should unlink the mailbox."""
+    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"keycloak_id": str(uuid.uuid4())})
+    response = api_app.put(f"/api/mailboxes/{mailbox_username}", json={"keycloak_id": None})
+    assert response.json()["keycloak_id"] is None
+
+
+def test_api_mailboxes_put_keycloak_id_linked(api_app, mailbox_username, unique):
+    """Putting the keycloak_id of another mailbox should return 400."""
+    keycloak_id = str(uuid.uuid4())
+    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"keycloak_id": keycloak_id})
+    local_part, domain, password = unique("text"), mailbox_username.split("@")[1], unique("password")
+    api_app.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+    })
+    response = api_app.put(f"/api/mailboxes/{local_part}@{domain}", json={"keycloak_id": keycloak_id})
+    assert response.status_code == 400
 
 
 def test_api_metrics_get(api_app):

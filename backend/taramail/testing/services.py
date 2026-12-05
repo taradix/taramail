@@ -28,6 +28,10 @@ def env_vars():
         "CERT_SELF_SIGNED": "1",
         "MEMCACHED_ARGS": "-vv",
         "UNBOUND_CONF": "unbound.test.conf",
+        "KEYCLOAK_URL": "http://keycloak.test.local/auth",
+        "KEYCLOAK_REALM": "taram",
+        "KEYCLOAK_CLIENT_ID": "mail",
+        "KEYCLOAK_CLIENT_SECRET": "test",
     }
 
 
