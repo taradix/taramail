@@ -169,9 +169,20 @@ def get_alias_manager(db: DbDep, domain_manager: DomainManagerDep, sogo: SogoDep
 
 AliasManagerDep = Annotated[AliasManager, Depends(get_alias_manager)]
 
-def get_sso_manager(db: DbDep, store: StoreDep, keycloak_openid: KeycloakOpenIDDep):
+def get_optional_sso_manager(db: DbDep, store: StoreDep, keycloak_openid: KeycloakOpenIDDep):
+    if keycloak_openid is None:
+        return None
+
     redirect_uri = f"https://{os.environ['SERVER_HOSTNAME']}/sso/callback"
     return SSOManager(db, store, keycloak_openid, redirect_uri)
+
+OptionalSSOManagerDep = Annotated[SSOManager | None, Depends(get_optional_sso_manager)]
+
+def get_sso_manager(sso: OptionalSSOManagerDep):
+    if sso is None:
+        raise HTTPException(404, "Keycloak sign-in is not configured")
+
+    return sso
 
 SSOManagerDep = Annotated[SSOManager, Depends(get_sso_manager)]
 
@@ -522,7 +533,7 @@ security = HTTPBasic(auto_error=False)
 async def get_sogo_auth(
     credentials: Annotated[HTTPBasicCredentials | None, Depends(security)],
     manager: AuthManagerDep,
-    sso: SSOManagerDep,
+    sso: OptionalSSOManagerDep,
     sogo_creds: SogoCredsDep,
     queue: QueueDep,
     request: Request,
@@ -554,9 +565,9 @@ async def get_sogo_auth(
             await queue.publish("F2B_CHANNEL", message)
             raise HTTPException(401, "Invalid login")
 
-    elif session_id and (username := await run_in_threadpool(sso.get_session_username, session_id)):
+    elif sso and session_id and (username := await run_in_threadpool(sso.get_session_username, session_id)):
         password = sogo_creds.read_text().split(":", 1)[1]
-    elif service == "api":
+    elif sso and service == "api":
         # 403, not 401, so nginx sends browsers to /sso/login but DAV and EAS clients keep their challenge.
         raise HTTPException(403, "Sign in with Keycloak")
     else:

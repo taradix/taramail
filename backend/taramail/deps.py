@@ -38,6 +38,10 @@ MemcachedDep = Annotated[Store, Depends(get_memcached)]
 
 
 def get_keycloak_openid():
+    """Keycloak client of the webmail sign-in, or None without KEYCLOAK_URL to keep SOGo's own login."""
+    if not os.environ.get("KEYCLOAK_URL"):
+        return None
+
     return KeycloakOpenID(
         # urljoin keeps the path of KEYCLOAK_URL only with a trailing slash.
         server_url=os.environ["KEYCLOAK_URL"].rstrip("/") + "/",
@@ -46,7 +50,7 @@ def get_keycloak_openid():
         client_secret_key=os.environ["KEYCLOAK_CLIENT_SECRET"],
     )
 
-KeycloakOpenIDDep = Annotated[KeycloakOpenID, Depends(get_keycloak_openid)]
+KeycloakOpenIDDep = Annotated[KeycloakOpenID | None, Depends(get_keycloak_openid)]
 
 
 def get_sogo_creds():

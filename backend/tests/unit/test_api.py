@@ -19,7 +19,10 @@ from hamcrest import (
     starts_with,
 )
 
-from taramail.deps import get_queue
+from taramail.deps import (
+    get_keycloak_openid,
+    get_queue,
+)
 from taramail.models import (
     AliasModel,
     DomainModel,
@@ -423,6 +426,24 @@ def test_sogo_auth_web_without_session(api_app):
     """Getting sogo auth for the webmail without credentials or session should return 403."""
     response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
     assert response.status_code == 403
+
+
+def test_sogo_auth_web_without_keycloak(api_app):
+    """Without Keycloak, getting sogo auth for the webmail without credentials should return empty X-headers for SOGo's login."""
+    api_app.app.dependency_overrides[get_keycloak_openid] = lambda: None
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    assert_that(response.headers, has_entries({
+        "X-User": "",
+        "X-Auth": "",
+        "X-Auth-Type": "",
+    }))
+
+
+def test_sso_login_without_keycloak(api_app):
+    """Without Keycloak, starting an SSO login should return 404."""
+    api_app.app.dependency_overrides[get_keycloak_openid] = lambda: None
+    response = api_app.get("/sso/login", follow_redirects=False)
+    assert response.status_code == 404
 
 
 def test_sogo_auth_session(api_app, keycloak_openid, mailbox_username):
