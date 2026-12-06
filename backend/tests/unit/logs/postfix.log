@@ -7,3 +7,4 @@
 - Dec 01 04:18:43 test postfix/postscreen[363]: PREGREET 8 after 0 from [203.0.113.1]:54784: EHLO x\r\n
 - Dec 01 04:18:02 test postfix/submission/smtpd[773]: NOQUEUE: milter-reject: CONNECT from unknown[203.0.113.1]: 451 4.7.1 Service unavailable - try again later; proto=SMTP
 - Dec 01 04:08:18 test postfix/master[1]: daemon started -- version 3.10.13, configuration /opt/postfix/conf
+3 Dec 01 12:26:46 test postfix/submission/smtpd[450]: warning: unknown[203.0.113.1]: SASL PLAIN authentication failed: (reason unavailable), sasl_username=x?nDec 01 04:18:37 test postfix/submission/smtpd[353]: warning: unknown[198.51.100.10]: SASL PLAIN a

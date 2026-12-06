@@ -81,7 +81,6 @@ async def resolve_addresses(addresses):
 # Written by the servers before the message, so client text cannot come first.
 POSTFIX_PREFIX = r"^\w{3} [ \d]\d \d\d:\d\d:\d\d(?:\.\d+)? \S+ [\w/-]+\[\d+\]: "
 DOVECOT_PREFIX = r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d "
-SOGO_PREFIX = r"^\w{3} [ \d]\d \d\d:\d\d:\d\d sogod \[\d+\]: "
 
 
 class NetfilterError(Exception):
@@ -623,6 +622,8 @@ class Netfilter:
     banned = field(factory=dict)
     blacklist = field(factory=set)
     whitelist = field(factory=set)
+    # Trusted relays from EXTERNAL_RELAY_IPS, never banned in addition to F2B_WHITELIST.
+    static_whitelist = field(factory=set)
     lock = field(factory=asyncio.Lock)
 
     @classmethod
@@ -632,7 +633,8 @@ class Netfilter:
         comment = env.get("NETFILTER_CHAIN_COMMENT", "mail")
         ipv4_tables = NetfilterTables(name, comment, "ip").init_chains()
         ipv6_tables = NetfilterTables(name, comment, "ip6").init_chains()
-        return cls(store, ipv4_tables, ipv6_tables)
+        static_whitelist = set(env.get("EXTERNAL_RELAY_IPS", "").replace(",", " ").split())
+        return cls(store, ipv4_tables, ipv6_tables, static_whitelist=static_whitelist)
 
     @property
     def f2boptions(self):
@@ -852,7 +854,7 @@ class Netfilter:
                 await self.perm_ban(net=net, unban=True)
 
     async def update_whitelist(self):
-        whitelist = set(self.store.hgetall("F2B_WHITELIST"))
+        whitelist = set(self.store.hgetall("F2B_WHITELIST")) | self.static_whitelist
         new_whitelist = await resolve_addresses(whitelist)
         async with self.lock:
             if new_whitelist != self.whitelist:
@@ -863,6 +865,12 @@ class Netfilter:
                         "num": len(self.whitelist),
                     },
                 )
+
+        # Bans restored at start, or from before an address was whitelisted.
+        networks = [ipaddress.ip_network(net, False) for net in new_whitelist]
+        for net in list(self.banned):
+            if any(network.overlaps(ipaddress.ip_network(net)) for network in networks):
+                await self.unban(net)
 
     async def clear(self):
         """Remove the firewall rules, the active bans stay in Redis and are restored on the next start."""
@@ -956,7 +964,7 @@ class NetfilterService:
         queue = RedisQueue.from_env(env)
         docker = aiodocker.Docker()
         project = env.get("COMPOSE_PROJECT_NAME", "taramail")
-        logs = [ContainerLogs(docker, project, service) for service in ["dovecot", "postfix", "sogo"]]
+        logs = [ContainerLogs(docker, project, service) for service in ["dovecot", "nginx", "postfix"]]
         return cls(netfilter, queue, logs)
 
     @property
@@ -986,11 +994,9 @@ class NetfilterService:
                     r" user=<.*>, method=[^,]+, rip=([0-9a-f\.:]+), lip=[0-9a-f\.:]+,"
                 ),
             },
-            "sogo": {
-                7: (
-                    SOGO_PREFIX + r"SOGo\w* Login from '(?:[0-9a-f\.:]+, )*([0-9a-f\.:]+)' for user .+"
-                    r" might not have worked"
-                ),
+            # SOGo logs login names raw, a newline in one forges a whole line: nginx logs the failure instead.
+            "nginx": {
+                7: r"^SOGo login failed from ([0-9a-f\.:]+)$",
             },
         }
 
