@@ -34,7 +34,6 @@ from jinja2 import (
     FileSystemLoader,
     select_autoescape,
 )
-from keycloak import KeycloakError
 from prometheus_client import (
     REGISTRY,
     generate_latest,
@@ -60,8 +59,8 @@ from taramail.auth import (
 from taramail.db import db_transaction
 from taramail.deps import (
     DbDep,
-    KeycloakOpenIDDep,
     MemcachedDep,
+    OIDCClientDep,
     QueueDep,
     SogoCredsDep,
     StoreDep,
@@ -100,6 +99,7 @@ from taramail.mailbox import (
     MailboxUpdate,
     MailboxValidationError,
 )
+from taramail.oidc import OIDCError
 from taramail.password import (
     PasswordPolicy,
     PasswordPolicyManager,
@@ -169,18 +169,20 @@ def get_alias_manager(db: DbDep, domain_manager: DomainManagerDep, sogo: SogoDep
 
 AliasManagerDep = Annotated[AliasManager, Depends(get_alias_manager)]
 
-def get_optional_sso_manager(db: DbDep, store: StoreDep, keycloak_openid: KeycloakOpenIDDep):
-    if keycloak_openid is None:
+def get_optional_sso_manager(db: DbDep, store: StoreDep, oidc: OIDCClientDep):
+    if oidc is None:
         return None
 
     redirect_uri = f"https://{os.environ['SERVER_HOSTNAME']}/sso/callback"
-    return SSOManager(db, store, keycloak_openid, redirect_uri)
+    allowed_groups = frozenset(filter(None, os.environ.get("OIDC_ALLOWED_GROUPS", "").split(",")))
+    groups_claim = os.environ.get("OIDC_GROUPS_CLAIM") or "groups"
+    return SSOManager(db, store, oidc, redirect_uri, allowed_groups, groups_claim)
 
 OptionalSSOManagerDep = Annotated[SSOManager | None, Depends(get_optional_sso_manager)]
 
 def get_sso_manager(sso: OptionalSSOManagerDep):
     if sso is None:
-        raise HTTPException(404, "Keycloak sign-in is not configured")
+        raise HTTPException(404, "Single sign-on is not configured")
 
     return sso
 
@@ -569,7 +571,7 @@ async def get_sogo_auth(
         password = sogo_creds.read_text().split(":", 1)[1]
     elif sso and service == "api":
         # 403, not 401, so nginx sends browsers to /sso/login but DAV and EAS clients keep their challenge.
-        raise HTTPException(403, "Sign in with Keycloak")
+        raise HTTPException(403, "Sign in with single sign-on")
     else:
         response.headers["X-User"] = ""
         response.headers["X-Auth"] = ""
@@ -606,7 +608,7 @@ def get_sso_callback(
     except SSOError as e:
         logger.warning("mail UI: SSO login refused: %s", e)
         raise HTTPException(403, "This account has no webmail access") from None
-    except KeycloakError as e:
+    except OIDCError as e:
         logger.warning("mail UI: SSO login failed: %s", e)
         raise HTTPException(400, "Login failed") from None
 
@@ -621,10 +623,9 @@ def get_sso_logout(
     sso: SSOManagerDep,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> RedirectResponse:
-    if session_id:
-        sso.logout(session_id)
-
-    response = RedirectResponse("/SOGo/", 303)
+    post_logout_redirect_uri = f"https://{os.environ['SERVER_HOSTNAME']}/SOGo/"
+    url = session_id and sso.logout(session_id, post_logout_redirect_uri)
+    response = RedirectResponse(url or "/SOGo/", 303)
     response.delete_cookie(SESSION_COOKIE)
     return response
 

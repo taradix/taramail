@@ -1,6 +1,5 @@
 """Unit tests for the api module."""
 
-import uuid
 from base64 import b64encode
 from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
@@ -20,12 +19,13 @@ from hamcrest import (
 )
 
 from taramail.deps import (
-    get_keycloak_openid,
+    get_oidc_client,
     get_queue,
 )
 from taramail.models import (
     AliasModel,
     DomainModel,
+    IdentityLinkModel,
     MailboxModel,
 )
 from taramail.netfilter import NetfilterService
@@ -49,13 +49,13 @@ def mailbox_username(api_app, unique):
     return f"{local_part}@{domain}"
 
 
-def sso_login(api_app, keycloak_openid, sub):
+def sso_login(api_app, oidc_provider, sub):
     """Sign in through /sso and return the callback response."""
-    response = api_app.get("/sso/login", follow_redirects=False)
-    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    url = api_app.get("/sso/login", follow_redirects=False).headers["location"]
+    state = parse_qs(urlsplit(url).query)["state"][0]
     return api_app.get(
         "/sso/callback",
-        params={"code": keycloak_openid.login(sub), "state": state},
+        params={"code": oidc_provider.login(sub, url), "state": state},
         follow_redirects=False,
     )
 
@@ -428,9 +428,9 @@ def test_sogo_auth_web_without_session(api_app):
     assert response.status_code == 403
 
 
-def test_sogo_auth_web_without_keycloak(api_app):
-    """Without Keycloak, getting sogo auth for the webmail without credentials should return empty X-headers for SOGo's login."""
-    api_app.app.dependency_overrides[get_keycloak_openid] = lambda: None
+def test_sogo_auth_web_without_sso(api_app):
+    """Without single sign-on, getting sogo auth for the webmail without credentials should return empty X-headers for SOGo's login."""
+    api_app.app.dependency_overrides[get_oidc_client] = lambda: None
     response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
     assert_that(response.headers, has_entries({
         "X-User": "",
@@ -439,17 +439,17 @@ def test_sogo_auth_web_without_keycloak(api_app):
     }))
 
 
-def test_sso_login_without_keycloak(api_app):
-    """Without Keycloak, starting an SSO login should return 404."""
-    api_app.app.dependency_overrides[get_keycloak_openid] = lambda: None
+def test_sso_login_without_sso(api_app):
+    """Without single sign-on, starting an SSO login should return 404."""
+    api_app.app.dependency_overrides[get_oidc_client] = lambda: None
     response = api_app.get("/sso/login", follow_redirects=False)
     assert response.status_code == 404
 
 
-def test_sogo_auth_session(api_app, keycloak_openid, mailbox_username):
+def test_sogo_auth_session(api_app, oidc_provider, mailbox_username):
     """Getting sogo auth with an SSO session should return its mailbox with the SOGo password."""
-    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
-    sso_login(api_app, keycloak_openid, sub)
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, oidc_provider, sub)
     response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
     basic = b64encode(f"{mailbox_username}:sso-password".encode()).decode()
     assert_that(response.headers, has_entries({
@@ -467,78 +467,87 @@ def test_sogo_auth_unknown_session(api_app):
 
 
 def test_sso_login(api_app):
-    """Starting an SSO login should redirect to Keycloak and set the state cookie."""
+    """Starting an SSO login should redirect to the provider and set the state cookie."""
     response = api_app.get("/sso/login", follow_redirects=False)
     state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
     assert response.cookies[STATE_COOKIE] == state
 
 
-def test_sso_callback_state_mismatch(api_app, keycloak_openid, mailbox_username):
+def test_sso_callback_state_mismatch(api_app, oidc_provider, mailbox_username):
     """A callback whose state is not the one of the browser's cookie should return 400."""
-    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
-    api_app.get("/sso/login", follow_redirects=False)
-    response = api_app.get("/sso/callback", params={"code": keycloak_openid.login(sub), "state": "other"})
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    url = api_app.get("/sso/login", follow_redirects=False).headers["location"]
+    response = api_app.get("/sso/callback", params={"code": oidc_provider.login(sub, url), "state": "other"})
     assert response.status_code == 400
 
 
-def test_sso_callback(api_app, keycloak_openid, mailbox_username):
+def test_sso_callback(api_app, oidc_provider, mailbox_username):
     """A callback of an account with a mailbox should redirect to SOGo with a session cookie."""
-    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
-    response = sso_login(api_app, keycloak_openid, sub)
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    response = sso_login(api_app, oidc_provider, sub)
     assert response.headers["location"] == "/SOGo/"
     assert_that(response.cookies, has_key(SESSION_COOKIE))
 
 
-def test_sso_callback_links_mailbox(api_app, keycloak_openid, mailbox_username):
+def test_sso_callback_links_mailbox(api_app, oidc_provider, mailbox_username):
     """The first callback by verified email should link the account to the mailbox."""
-    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
-    sso_login(api_app, keycloak_openid, sub)
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, oidc_provider, sub)
     response = api_app.get(f"/api/mailboxes/{mailbox_username}")
-    assert response.json()["keycloak_id"] == sub
+    assert response.json()["identity_link"] == {"issuer": oidc_provider.issuer, "subject": sub}
 
 
-def test_sso_callback_refused(api_app, keycloak_openid, mailbox_username):
+def test_sso_callback_refused(api_app, oidc_provider, mailbox_username):
     """A callback of an account outside the mail groups should return 403."""
-    sub = keycloak_openid.add_user(groups=[], email=mailbox_username, email_verified=True)
-    response = sso_login(api_app, keycloak_openid, sub)
+    sub = oidc_provider.add_user(groups=[], email=mailbox_username, email_verified=True)
+    response = sso_login(api_app, oidc_provider, sub)
     assert response.status_code == 403
 
 
 def test_sso_callback_invalid_code(api_app):
-    """A callback with a code Keycloak does not know should return 400."""
+    """A callback with a code the provider does not know should return 400."""
     response = api_app.get("/sso/login", follow_redirects=False)
     state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
     response = api_app.get("/sso/callback", params={"code": "unknown", "state": state})
     assert response.status_code == 400
 
 
-def test_sso_logout(api_app, keycloak_openid, mailbox_username):
+def test_sso_logout(api_app, oidc_provider, mailbox_username):
     """Logging out should end the SSO session."""
-    sub = keycloak_openid.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
-    sso_login(api_app, keycloak_openid, sub)
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, oidc_provider, sub)
     api_app.get("/sso/logout", follow_redirects=False)
     response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
     assert response.status_code == 403
 
 
-def test_api_mailboxes_put_keycloak_id(api_app, mailbox_username):
-    """Putting a keycloak_id should link the mailbox to the account."""
-    keycloak_id = str(uuid.uuid4())
-    response = api_app.put(f"/api/mailboxes/{mailbox_username}", json={"keycloak_id": keycloak_id})
-    assert response.json()["keycloak_id"] == keycloak_id
+def test_sso_logout_redirects_to_provider(api_app, oidc_provider, mailbox_username):
+    """Logging out should redirect to the provider's logout, to end its session too."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, oidc_provider, sub)
+    response = api_app.get("/sso/logout", follow_redirects=False)
+    assert response.headers["location"].startswith(f"{oidc_provider.issuer}/logout?")
 
 
-def test_api_mailboxes_put_keycloak_id_none(api_app, mailbox_username):
-    """Putting a null keycloak_id should unlink the mailbox."""
-    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"keycloak_id": str(uuid.uuid4())})
-    response = api_app.put(f"/api/mailboxes/{mailbox_username}", json={"keycloak_id": None})
-    assert response.json()["keycloak_id"] is None
+def test_api_mailboxes_put_identity_link(api_app, mailbox_username, unique):
+    """Putting an identity_link should link the mailbox to the account."""
+    link = {"issuer": "https://id.example.com", "subject": unique("text")}
+    response = api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": link})
+    assert response.json()["identity_link"] == link
 
 
-def test_api_mailboxes_put_keycloak_id_linked(api_app, mailbox_username, unique):
-    """Putting the keycloak_id of another mailbox should return 400."""
-    keycloak_id = str(uuid.uuid4())
-    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"keycloak_id": keycloak_id})
+def test_api_mailboxes_put_identity_link_none(api_app, mailbox_username, unique):
+    """Putting a null identity_link should unlink the mailbox."""
+    link = {"issuer": "https://id.example.com", "subject": unique("text")}
+    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": link})
+    response = api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": None})
+    assert response.json()["identity_link"] is None
+
+
+def test_api_mailboxes_put_identity_link_linked(api_app, mailbox_username, unique):
+    """Putting the identity_link of another mailbox should return 400."""
+    link = {"issuer": "https://id.example.com", "subject": unique("text")}
+    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": link})
     local_part, domain, password = unique("text"), mailbox_username.split("@")[1], unique("password")
     api_app.post("/api/mailboxes", json={
         "local_part": local_part,
@@ -546,8 +555,16 @@ def test_api_mailboxes_put_keycloak_id_linked(api_app, mailbox_username, unique)
         "password": password,
         "password2": password,
     })
-    response = api_app.put(f"/api/mailboxes/{local_part}@{domain}", json={"keycloak_id": keycloak_id})
+    response = api_app.put(f"/api/mailboxes/{local_part}@{domain}", json={"identity_link": link})
     assert response.status_code == 400
+
+
+def test_api_mailboxes_delete_identity_link(api_app, mailbox_username, unique, db_session):
+    """Deleting a mailbox should delete its identity_link."""
+    link = {"issuer": "https://id.example.com", "subject": unique("text")}
+    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": link})
+    api_app.delete(f"/api/mailboxes/{mailbox_username}")
+    assert db_session.get(IdentityLinkModel, mailbox_username) is None
 
 
 def test_api_metrics_get(api_app):

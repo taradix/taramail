@@ -184,14 +184,24 @@ class MailboxModel(TimestampMixin, SQLModel):
     kind: Mapped[str] = mapped_column(String(100), server_default="")
     multiple_bookings: Mapped[int] = mapped_column(Integer, server_default="-1")
     active: Mapped[bool] = mapped_column(server_default="1")
-    keycloak_id: Mapped[str | None] = mapped_column(String(36))
 
     __tablename__ = "mailbox"
     __table_args__ = (
         Index("mailbox_domain_key", domain),
         Index("mailbox_domain_local_part_key", domain, local_part, unique=True),
-        Index("mailbox_keycloak_id_key", keycloak_id, unique=True),
         Index("mailbox_kind_key", kind),
+    )
+
+
+class IdentityLinkModel(SQLModel):
+
+    username: Mapped[str] = mapped_column(ForeignKey("mailbox.username", ondelete="CASCADE"), primary_key=True)
+    issuer: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str] = mapped_column(String(255))
+
+    __tablename__ = "identity_link"
+    __table_args__ = (
+        Index("identity_link_issuer_subject_key", issuer, subject, unique=True),
     )
 
 

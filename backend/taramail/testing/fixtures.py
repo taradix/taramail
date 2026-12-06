@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from taramail.api import app as _api_app
 from taramail.deps import (
     get_db,
-    get_keycloak_openid,
     get_memcached,
+    get_oidc_client,
     get_queue,
     get_sogo_creds,
     get_store,
@@ -27,11 +27,11 @@ def sogo_creds(tmp_path):
 
 
 @pytest.fixture
-def api_app(db_session, keycloak_openid, memcached_store, redis_queue, redis_store, sogo_creds):
+def api_app(db_session, oidc_client, memcached_store, redis_queue, redis_store, sogo_creds):
     """API testing app."""
     _api_app.dependency_overrides[get_db] = lambda: db_session
-    _api_app.dependency_overrides[get_keycloak_openid] = lambda: keycloak_openid
     _api_app.dependency_overrides[get_memcached] = lambda: memcached_store
+    _api_app.dependency_overrides[get_oidc_client] = lambda: oidc_client
     _api_app.dependency_overrides[get_queue] = lambda: redis_queue
     _api_app.dependency_overrides[get_sogo_creds] = lambda: sogo_creds
     _api_app.dependency_overrides[get_store] = lambda: redis_store
@@ -41,6 +41,7 @@ def api_app(db_session, keycloak_openid, memcached_store, redis_queue, redis_sto
         "DBDRIVER": url.drivername,
         "DBNAME": url.database,
         "SERVER_HOSTNAME": "mail.test.local",
+        "OIDC_ALLOWED_GROUPS": "mail,mail-admin",
     }
 
     with patch.dict(os.environ, env), TestClient(_api_app, base_url="https://testserver") as client:

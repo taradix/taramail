@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends
-from keycloak import KeycloakOpenID
 from taraqueue import Queue
 from taraqueue.redis import RedisQueue
 
@@ -14,6 +13,7 @@ from taramail.db import (
     DBSession,
     get_db_session,
 )
+from taramail.oidc import OIDCClient
 from taramail.store import (
     MemcachedStore,
     RedisStore,
@@ -37,20 +37,19 @@ get_memcached = partial(MemcachedStore.from_host, "memcached")
 MemcachedDep = Annotated[Store, Depends(get_memcached)]
 
 
-def get_keycloak_openid():
-    """Keycloak client of the webmail sign-in, or None without KEYCLOAK_URL to keep SOGo's own login."""
-    if not os.environ.get("KEYCLOAK_URL"):
+def get_oidc_client():
+    """Client of the webmail sign-in, or None without OIDC_DISCOVERY_URL to keep SOGo's own login."""
+    if not os.environ.get("OIDC_DISCOVERY_URL"):
         return None
 
-    return KeycloakOpenID(
-        # urljoin keeps the path of KEYCLOAK_URL only with a trailing slash.
-        server_url=os.environ["KEYCLOAK_URL"].rstrip("/") + "/",
-        realm_name=os.environ["KEYCLOAK_REALM"],
-        client_id=os.environ["KEYCLOAK_CLIENT_ID"],
-        client_secret_key=os.environ["KEYCLOAK_CLIENT_SECRET"],
+    return OIDCClient(
+        discovery_url=os.environ["OIDC_DISCOVERY_URL"],
+        client_id=os.environ["OIDC_CLIENT_ID"],
+        client_secret=os.environ["OIDC_CLIENT_SECRET"],
+        scopes=os.environ.get("OIDC_SCOPES") or "openid email profile",
     )
 
-KeycloakOpenIDDep = Annotated[KeycloakOpenID | None, Depends(get_keycloak_openid)]
+OIDCClientDep = Annotated[OIDCClient | None, Depends(get_oidc_client)]
 
 
 def get_sogo_creds():
