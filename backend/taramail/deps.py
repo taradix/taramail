@@ -5,7 +5,10 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import (
+    Depends,
+    HTTPException,
+)
 from taraqueue import Queue
 from taraqueue.redis import RedisQueue
 
@@ -14,6 +17,7 @@ from taramail.db import (
     get_db_session,
 )
 from taramail.oidc import OIDCClient
+from taramail.sso import SSOManager
 from taramail.store import (
     MemcachedStore,
     RedisStore,
@@ -50,6 +54,31 @@ def get_oidc_client():
     )
 
 OIDCClientDep = Annotated[OIDCClient | None, Depends(get_oidc_client)]
+
+
+def get_optional_sso_manager(db: DbDep, store: StoreDep, oidc: OIDCClientDep):
+    if oidc is None:
+        return None
+
+    return SSOManager(
+        db,
+        store,
+        oidc,
+        base_url=f"https://{os.environ['SERVER_HOSTNAME']}",
+        allowed_groups=frozenset(filter(None, os.environ.get("OIDC_ALLOWED_GROUPS", "").split(","))),
+        groups_claim=os.environ.get("OIDC_GROUPS_CLAIM") or "groups",
+    )
+
+OptionalSSOManagerDep = Annotated[SSOManager | None, Depends(get_optional_sso_manager)]
+
+
+def get_sso_manager(sso: OptionalSSOManagerDep):
+    if sso is None:
+        raise HTTPException(404, "Single sign-on is not configured")
+
+    return sso
+
+SSOManagerDep = Annotated[SSOManager, Depends(get_sso_manager)]
 
 
 def get_sogo_creds():

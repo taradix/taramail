@@ -497,6 +497,15 @@ def test_sso_callback_links_mailbox(api_app, oidc_provider, mailbox_username):
     assert response.json()["identity_link"] == {"issuer": oidc_provider.issuer, "subject": sub}
 
 
+def test_sso_callback_expired_state(api_app, oidc_provider, mailbox_username):
+    """A callback whose state expired should return 400, to try again."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    url = api_app.get("/sso/login", follow_redirects=False).headers["location"]
+    api_app.cookies.set(STATE_COOKIE, "expired")
+    response = api_app.get("/sso/callback", params={"code": oidc_provider.login(sub, url), "state": "expired"})
+    assert response.status_code == 400
+
+
 def test_sso_callback_refused(api_app, oidc_provider, mailbox_username):
     """A callback of an account outside the mail groups should return 403."""
     sub = oidc_provider.add_user(groups=[], email=mailbox_username, email_verified=True)

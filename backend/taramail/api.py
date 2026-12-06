@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import re
 from base64 import b64encode
 from pathlib import Path
@@ -60,9 +59,10 @@ from taramail.db import db_transaction
 from taramail.deps import (
     DbDep,
     MemcachedDep,
-    OIDCClientDep,
+    OptionalSSOManagerDep,
     QueueDep,
     SogoCredsDep,
+    SSOManagerDep,
     StoreDep,
 )
 from taramail.dkim import (
@@ -138,7 +138,7 @@ from taramail.sso import (
     SESSION_COOKIE,
     STATE_COOKIE,
     SSOError,
-    SSOManager,
+    SSOStateError,
 )
 from taramail.transport import (
     TransportAlreadyExistsError,
@@ -168,25 +168,6 @@ def get_alias_manager(db: DbDep, domain_manager: DomainManagerDep, sogo: SogoDep
     return AliasManager(db, domain_manager, sogo)
 
 AliasManagerDep = Annotated[AliasManager, Depends(get_alias_manager)]
-
-def get_optional_sso_manager(db: DbDep, store: StoreDep, oidc: OIDCClientDep):
-    if oidc is None:
-        return None
-
-    redirect_uri = f"https://{os.environ['SERVER_HOSTNAME']}/sso/callback"
-    allowed_groups = frozenset(filter(None, os.environ.get("OIDC_ALLOWED_GROUPS", "").split(",")))
-    groups_claim = os.environ.get("OIDC_GROUPS_CLAIM") or "groups"
-    return SSOManager(db, store, oidc, redirect_uri, allowed_groups, groups_claim)
-
-OptionalSSOManagerDep = Annotated[SSOManager | None, Depends(get_optional_sso_manager)]
-
-def get_sso_manager(sso: OptionalSSOManagerDep):
-    if sso is None:
-        raise HTTPException(404, "Single sign-on is not configured")
-
-    return sso
-
-SSOManagerDep = Annotated[SSOManager, Depends(get_sso_manager)]
 
 def get_auth_manager(db: DbDep):
     backends = [
@@ -605,6 +586,8 @@ def get_sso_callback(
     try:
         with db_transaction(sso.db):
             session_id = sso.finish_login(code, state)
+    except SSOStateError:
+        raise HTTPException(400, "The sign-in expired, try again") from None
     except SSOError as e:
         logger.warning("mail UI: SSO login refused: %s", e)
         raise HTTPException(403, "This account has no webmail access") from None
@@ -623,9 +606,7 @@ def get_sso_logout(
     sso: SSOManagerDep,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> RedirectResponse:
-    post_logout_redirect_uri = f"https://{os.environ['SERVER_HOSTNAME']}/SOGo/"
-    url = session_id and sso.logout(session_id, post_logout_redirect_uri)
-    response = RedirectResponse(url or "/SOGo/", 303)
+    response = RedirectResponse(sso.logout(session_id) or "/SOGo/", 303)
     response.delete_cookie(SESSION_COOKIE)
     return response
 

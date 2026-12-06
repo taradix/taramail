@@ -428,8 +428,6 @@ class MailboxManager:
 
         self.store.hdel("RL_VALUE", username)
 
-        # TODO: oauth
-
     def _get_identity_link(self, username: EmailStr) -> IdentityLink | None:
         link = self.db.get(IdentityLinkModel, username)
         return link and IdentityLink(issuer=link.issuer, subject=link.subject)

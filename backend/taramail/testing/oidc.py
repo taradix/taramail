@@ -2,6 +2,7 @@
 
 import uuid
 from base64 import urlsafe_b64encode
+from collections.abc import Callable
 from hashlib import sha256
 from secrets import token_urlsafe
 from urllib.parse import parse_qs, urlsplit
@@ -37,7 +38,10 @@ class FakeOIDCProvider:
 
     `users` holds the claims of each account by sub: userinfo returns their
     current claims, so changing them shows on the next refresh. `error` is
-    raised by every request, like an unreachable provider.
+    raised by every request, like an unreachable provider. Without
+    `rotate_refresh_tokens`, a refresh keeps its refresh token and returns
+    none. `on_refresh` runs during a refresh, like a request arriving
+    meanwhile.
     """
 
     issuer: str = "https://id.test.local/realms/taram"
@@ -49,6 +53,10 @@ class FakeOIDCProvider:
     refresh_tokens: dict = field(factory=dict)
     end_session_endpoint: bool = True
     error: Exception | None = None
+    rotate_refresh_tokens: bool = True
+    issue_refresh_tokens: bool = True
+    refresh_expires_in: int | None = 1800
+    on_refresh: Callable[[], None] | None = None
 
     @property
     def discovery_url(self):
@@ -104,20 +112,31 @@ class FakeOIDCProvider:
             verifier_challenge = urlsafe_b64encode(sha256(data["code_verifier"].encode()).digest()).rstrip(b"=").decode()
             if sub is None or challenge != verifier_challenge or redirect_uri != data["redirect_uri"]:
                 return FakeResponse(400, {"error": "invalid_grant"})
+            new_refresh_token = self.issue_refresh_tokens
         else:
-            sub = self.refresh_tokens.pop(data["refresh_token"], None)
+            sub = self.refresh_tokens.get(data["refresh_token"])
             if sub is None:
                 return FakeResponse(400, {"error": "invalid_grant"})
 
-        access_token, refresh_token = token_urlsafe(16), token_urlsafe(16)
+            if self.rotate_refresh_tokens:
+                del self.refresh_tokens[data["refresh_token"]]
+
+            if self.on_refresh:
+                self.on_refresh()
+
+            new_refresh_token = self.rotate_refresh_tokens
+
+        access_token = token_urlsafe(16)
         self.access_tokens[access_token] = sub
-        self.refresh_tokens[refresh_token] = sub
-        return FakeResponse(200, {
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "id_token": f"id-{sub}",
-            "refresh_expires_in": 1800,
-        })
+        tokens = {"access_token": access_token, "id_token": f"id-{sub}"}
+        if new_refresh_token:
+            tokens["refresh_token"] = token_urlsafe(16)
+            self.refresh_tokens[tokens["refresh_token"]] = sub
+
+        if self.refresh_expires_in is not None:
+            tokens["refresh_expires_in"] = self.refresh_expires_in
+
+        return FakeResponse(200, tokens)
 
 
 @pytest.fixture

@@ -2,6 +2,7 @@
 
 import json
 from base64 import urlsafe_b64encode
+from collections.abc import Callable
 from hashlib import sha256
 from secrets import token_urlsafe
 from time import time
@@ -30,6 +31,10 @@ class SSOError(Exception):
     """Raised when an account may not sign in to the webmail."""
 
 
+class SSOStateError(SSOError):
+    """Raised when a login comes back with an unknown or expired state."""
+
+
 @define(frozen=True)
 class SSOManager:
     """Sessions of the webmail, signed in by the provider.
@@ -41,10 +46,16 @@ class SSOManager:
     db: DBSession
     store: Store
     oidc: OIDCClient
-    redirect_uri: str
+    base_url: str
     allowed_groups: frozenset[str] = field(factory=frozenset)
     groups_claim: str = "groups"
     refresh_interval: int = 300
+    session_ttl: int = 86400
+    clock: Callable[[], float] = time
+
+    @property
+    def redirect_uri(self) -> str:
+        return f"{self.base_url}/sso/callback"
 
     def start_login(self) -> tuple[str, str]:
         """Return the provider's login URL and its state."""
@@ -61,13 +72,16 @@ class SSOManager:
         """
         verifier = self.store.get(f"sso:state:{state}")
         if verifier is None:
-            raise SSOError("Unknown login state")
+            raise SSOStateError("Unknown or expired login state")
 
         self.store.delete(f"sso:state:{state}")
         tokens = self.oidc.token(code, self.redirect_uri, verifier)
-        username = self._get_username(tokens)
+        if "refresh_token" not in tokens:
+            raise OIDCError("The provider issued no refresh token, needed to check the account again")
+
+        session = {"username": self._resolve_mailbox(tokens)}
         session_id = token_urlsafe(32)
-        self._save_session(session_id, username, tokens)
+        self._save_session(session_id, session, tokens)
         return session_id
 
     def get_session_username(self, session_id: str) -> str | None:
@@ -80,10 +94,13 @@ class SSOManager:
         if session is None:
             return None
 
-        if time() - session["checked"] >= self.refresh_interval:
+        if self.clock() - session["checked"] >= self.refresh_interval:
+            # Mark it checked first, so the requests SOGo sends meanwhile don't reuse the refresh token.
+            session["checked"] = self.clock()
+            self.store.set(f"sso:session:{session_id}", json.dumps(session), session["ttl"])
             try:
                 tokens = self.oidc.refresh(session["refresh_token"])
-                username = self._get_username(tokens)
+                username = self._resolve_mailbox(tokens)
             except (OIDCError, SSOError):
                 username = None
 
@@ -91,16 +108,18 @@ class SSOManager:
                 self.store.delete(f"sso:session:{session_id}")
                 return None
 
-            self._save_session(session_id, username, tokens)
+            self._save_session(session_id, session, tokens)
 
         return session["username"]
 
-    def logout(self, session_id: str, post_logout_redirect_uri: str) -> str | None:
+    def logout(self, session_id: str | None) -> str | None:
         """End the session, and return the URL that ends it at the provider, if any."""
-        session = self._load_session(session_id) or {}
-        self.store.delete(f"sso:session:{session_id}")
+        session = (session_id and self._load_session(session_id)) or {}
+        if session_id:
+            self.store.delete(f"sso:session:{session_id}")
+
         try:
-            return self.oidc.logout_url(post_logout_redirect_uri, session.get("id_token"))
+            return self.oidc.logout_url(f"{self.base_url}/SOGo/", session.get("id_token"))
         except OIDCError:
             return None
 
@@ -108,20 +127,27 @@ class SSOManager:
         data = self.store.get(f"sso:session:{session_id}")
         return data and json.loads(data)
 
-    def _save_session(self, session_id: str, username: str, tokens: dict) -> None:
+    def _save_session(self, session_id: str, session: dict, tokens: dict) -> None:
+        """Save the session with its new tokens; a refresh may keep the previous ones."""
         session = {
-            "username": username,
-            "refresh_token": tokens["refresh_token"],
-            "id_token": tokens.get("id_token"),
-            "checked": time(),
+            **session,
+            "refresh_token": tokens.get("refresh_token", session.get("refresh_token")),
+            "id_token": tokens.get("id_token", session.get("id_token")),
+            "checked": self.clock(),
+            # refresh_expires_in is Keycloak's; other providers keep session_ttl.
+            "ttl": tokens.get("refresh_expires_in", self.session_ttl),
         }
-        self.store.set(f"sso:session:{session_id}", json.dumps(session), tokens.get("refresh_expires_in", 86400))
+        self.store.set(f"sso:session:{session_id}", json.dumps(session), session["ttl"])
 
-    def _get_username(self, tokens: dict) -> str:
+    def _resolve_mailbox(self, tokens: dict) -> str:
         """Return the mailbox of the account, linking it on the first login by verified email."""
         claims = self.oidc.userinfo(tokens["access_token"])
         issuer, subject = claims["iss"], claims["sub"]
-        if self.allowed_groups and not self.allowed_groups & set(claims.get(self.groups_claim) or []):
+        groups = claims.get(self.groups_claim) or []
+        if isinstance(groups, str):
+            groups = [groups]
+
+        if self.allowed_groups and not self.allowed_groups & set(groups):
             raise SSOError(f"{subject} is not in an allowed group")
 
         query = (
@@ -135,7 +161,9 @@ class SSOManager:
             IdentityLinkModel.issuer == issuer,
             IdentityLinkModel.subject == subject,
         )).first()
-        if row is None and claims.get("email_verified") and claims.get("email"):
+        # Some providers send email_verified as a string.
+        email_verified = str(claims.get("email_verified")).lower() == "true"
+        if row is None and email_verified and claims.get("email"):
             row = self.db.execute(query.where(
                 MailboxModel.username == claims["email"].lower(),
                 IdentityLinkModel.username.is_(None),
