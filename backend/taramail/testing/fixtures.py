@@ -16,6 +16,7 @@ from taramail.deps import (
     get_store,
 )
 from taramail.exporter import app as _exporter_app
+from taramail.sogo import SogoCreds
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def sogo_creds(tmp_path):
     """SOGo credentials file, like Dovecot generates on start."""
     path = tmp_path / "cron.creds"
     path.write_text("sogo@mail.local:sso-password")
-    return path
+    return SogoCreds(path)
 
 
 @pytest.fixture

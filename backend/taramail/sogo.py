@@ -1,6 +1,7 @@
 """SOGo functions."""
 
 from functools import partial
+from pathlib import Path
 
 from attrs import (
     define,
@@ -44,6 +45,18 @@ from taramail.views import (
     GroupedMailAliasesView,
     GroupedSenderAclExternalView,
 )
+
+
+@define(frozen=True)
+class SogoCreds:
+    """Credentials that Dovecot accepts for any mailbox from SOGo, generated on each Dovecot start."""
+
+    path: Path = Path("/etc/sogo/cron.creds")
+
+    def read_password(self) -> str:
+        """Read the password now, since a Dovecot restart changes it."""
+        _username, password = self.path.read_text().split(":", 1)
+        return password
 
 
 @define(frozen=True)

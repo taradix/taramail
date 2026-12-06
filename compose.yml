@@ -19,9 +19,9 @@ services:
         condition: service_started
     volumes:
       - ./rspamd/custom/:/etc/rspamd/custom:z
+      - ./sogo/conf/:/etc/sogo/:ro,z
       - backend-docs:/app/docs/html:ro
       - mysql-socket-vol-1:/run/mysqld/
-      - ./sogo/conf/:/etc/sogo/:ro,z
     environment:
       - DBDRIVER=mysql
       - DBNAME=${DBNAME}
@@ -39,7 +39,6 @@ services:
       default:
         aliases:
           - taramail-api
-      taramid:
     command: >
       sh -c "alembic upgrade head && python -m taramail.sogo && exec uvicorn --host=0.0.0.0 --port=80 taramail.api:app --log-config=/app/log-config.yaml"
     restart: always
@@ -621,7 +620,6 @@ networks:
       driver: default
       config:
         - subnet: ${IPV4_NETWORK:-172.22.1}.0/24
-  taramid:
 
 volumes:
   backend-docs:

@@ -2,7 +2,6 @@
 
 import os
 from functools import partial
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import (
@@ -17,6 +16,7 @@ from taramail.db import (
     get_db_session,
 )
 from taramail.oidc import OIDCClient
+from taramail.sogo import SogoCreds
 from taramail.sso import SSOManager
 from taramail.store import (
     MemcachedStore,
@@ -82,7 +82,6 @@ SSOManagerDep = Annotated[SSOManager, Depends(get_sso_manager)]
 
 
 def get_sogo_creds():
-    """File of the password that Dovecot accepts for any mailbox from SOGo, generated on each start."""
-    return Path("/etc/sogo/cron.creds")
+    return SogoCreds()
 
-SogoCredsDep = Annotated[Path, Depends(get_sogo_creds)]
+SogoCredsDep = Annotated[SogoCreds, Depends(get_sogo_creds)]

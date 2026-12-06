@@ -549,7 +549,7 @@ async def get_sogo_auth(
             raise HTTPException(401, "Invalid login")
 
     elif sso and session_id and (username := await run_in_threadpool(sso.get_session_username, session_id)):
-        password = sogo_creds.read_text().split(":", 1)[1]
+        password = sogo_creds.read_password()
     elif sso and service == "api":
         # 403, not 401, so nginx sends browsers to /sso/login but DAV and EAS clients keep their challenge.
         raise HTTPException(403, "Sign in with single sign-on")
