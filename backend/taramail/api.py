@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import (
+    Cookie,
     Depends,
     FastAPI,
     HTTPException,
@@ -16,7 +17,10 @@ from fastapi import (
     Response,
 )
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import (
+    JSONResponse,
+    RedirectResponse,
+)
 from fastapi.routing import APIRoute
 from fastapi.security import (
     HTTPBasic,
@@ -55,7 +59,10 @@ from taramail.db import db_transaction
 from taramail.deps import (
     DbDep,
     MemcachedDep,
+    OptionalSSOManagerDep,
     QueueDep,
+    SogoCredsDep,
+    SSOManagerDep,
     StoreDep,
 )
 from taramail.dkim import (
@@ -92,6 +99,7 @@ from taramail.mailbox import (
     MailboxUpdate,
     MailboxValidationError,
 )
+from taramail.oidc import OIDCError
 from taramail.password import (
     PasswordPolicy,
     PasswordPolicyManager,
@@ -125,6 +133,12 @@ from taramail.sogo import Sogo
 from taramail.spf import (
     DNSResolver,
     SPFResolver,
+)
+from taramail.sso import (
+    SESSION_COOKIE,
+    STATE_COOKIE,
+    SSOError,
+    SSOStateError,
 )
 from taramail.transport import (
     TransportAlreadyExistsError,
@@ -502,20 +516,23 @@ security = HTTPBasic(auto_error=False)
 async def get_sogo_auth(
     credentials: Annotated[HTTPBasicCredentials | None, Depends(security)],
     manager: AuthManagerDep,
+    sso: OptionalSSOManagerDep,
+    sogo_creds: SogoCredsDep,
     queue: QueueDep,
     request: Request,
     response: Response,
+    session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> None:
-    if credentials:
-        ip = request.headers.get("X-Real-IP", request.client.host)
-        original_uri = request.headers.get("X-Original-URI", "")
-        if re.match(r"^(\/SOGo|)\/dav.*", original_uri):
-            service = "dav"
-        elif re.match(r"^(/SOGo|)/Microsoft-Server-ActiveSync", original_uri):
-            service = "eas"
-        else:
-            service = "api"
+    ip = request.headers.get("X-Real-IP", request.client.host)
+    original_uri = request.headers.get("X-Original-URI", "")
+    if re.match(r"^(\/SOGo|)\/dav.*", original_uri):
+        service = "dav"
+    elif re.match(r"^(/SOGo|)/Microsoft-Server-ActiveSync", original_uri):
+        service = "eas"
+    else:
+        service = "api"
 
+    if credentials:
         username = credentials.username
         password = credentials.password
         context = AuthContext(ip=ip, service=service)
@@ -531,14 +548,67 @@ async def get_sogo_auth(
             await queue.publish("F2B_CHANNEL", message)
             raise HTTPException(401, "Invalid login")
 
-        basic = b64encode(f"{username}:{password}".encode()).decode()
-        response.headers["X-User"] = username
-        response.headers["X-Auth"] = f"Basic {basic}"
-        response.headers["X-Auth-Type"] = "Basic"
+    elif sso and session_id and (username := await run_in_threadpool(sso.get_session_username, session_id)):
+        password = sogo_creds.read_password()
+    elif sso and service == "api":
+        # 403, not 401, so nginx sends browsers to /sso/login but DAV and EAS clients keep their challenge.
+        raise HTTPException(403, "Sign in with single sign-on")
     else:
         response.headers["X-User"] = ""
         response.headers["X-Auth"] = ""
         response.headers["X-Auth-Type"] = ""
+        return
+
+    basic = b64encode(f"{username}:{password}".encode()).decode()
+    response.headers["X-User"] = username
+    response.headers["X-Auth"] = f"Basic {basic}"
+    response.headers["X-Auth-Type"] = "Basic"
+
+
+@app.get("/sso/login", include_in_schema=False)
+def get_sso_login(sso: SSOManagerDep) -> RedirectResponse:
+    url, state = sso.start_login()
+    response = RedirectResponse(url)
+    response.set_cookie(STATE_COOKIE, state, max_age=600, path="/sso/", secure=True, httponly=True, samesite="lax")
+    return response
+
+
+@app.get("/sso/callback", include_in_schema=False)
+def get_sso_callback(
+    code: str,
+    state: str,
+    sso: SSOManagerDep,
+    state_cookie: Annotated[str | None, Cookie(alias=STATE_COOKIE)] = None,
+) -> RedirectResponse:
+    if state != state_cookie:
+        raise HTTPException(400, "Login state mismatch")
+
+    try:
+        with db_transaction(sso.db):
+            session_id = sso.finish_login(code, state)
+    except SSOStateError:
+        raise HTTPException(400, "The sign-in expired, try again") from None
+    except SSOError as e:
+        logger.warning("mail UI: SSO login refused: %s", e)
+        raise HTTPException(403, "This account has no webmail access") from None
+    except OIDCError as e:
+        logger.warning("mail UI: SSO login failed: %s", e)
+        raise HTTPException(400, "Login failed") from None
+
+    response = RedirectResponse("/SOGo/", 303)
+    response.set_cookie(SESSION_COOKIE, session_id, secure=True, httponly=True, samesite="lax")
+    response.delete_cookie(STATE_COOKIE, path="/sso/")
+    return response
+
+
+@app.get("/sso/logout", include_in_schema=False)
+def get_sso_logout(
+    sso: SSOManagerDep,
+    session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
+) -> RedirectResponse:
+    response = RedirectResponse(sso.logout(session_id) or "/SOGo/", 303)
+    response.delete_cookie(SESSION_COOKIE)
+    return response
 
 
 error_handlers = {

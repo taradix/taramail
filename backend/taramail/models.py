@@ -193,6 +193,18 @@ class MailboxModel(TimestampMixin, SQLModel):
     )
 
 
+class IdentityLinkModel(SQLModel):
+
+    username: Mapped[str] = mapped_column(ForeignKey("mailbox.username", ondelete="CASCADE"), primary_key=True)
+    issuer: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str] = mapped_column(String(255))
+
+    __tablename__ = "identity_link"
+    __table_args__ = (
+        Index("identity_link_issuer_subject_key", issuer, subject, unique=True),
+    )
+
+
 class Quota2Model(SQLModel):
 
     username: Mapped[str] = mapped_column(String(255), primary_key=True)

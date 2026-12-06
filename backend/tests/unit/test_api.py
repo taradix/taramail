@@ -1,6 +1,8 @@
 """Unit tests for the api module."""
 
+from base64 import b64encode
 from unittest.mock import AsyncMock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from hamcrest import (
@@ -16,13 +18,46 @@ from hamcrest import (
     starts_with,
 )
 
-from taramail.deps import get_queue
+from taramail.deps import (
+    get_oidc_client,
+    get_queue,
+)
 from taramail.models import (
     AliasModel,
     DomainModel,
+    IdentityLinkModel,
     MailboxModel,
 )
 from taramail.netfilter import NetfilterService
+from taramail.sso import (
+    SESSION_COOKIE,
+    STATE_COOKIE,
+)
+
+
+@pytest.fixture
+def mailbox_username(api_app, unique):
+    """Username of a new mailbox."""
+    local_part, domain, password = unique("text"), unique("domain"), unique("password")
+    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+    })
+    return f"{local_part}@{domain}"
+
+
+def sso_login(api_app, oidc_provider, sub):
+    """Sign in through /sso and return the callback response."""
+    url = api_app.get("/sso/login", follow_redirects=False).headers["location"]
+    state = parse_qs(urlsplit(url).query)["state"][0]
+    return api_app.get(
+        "/sso/callback",
+        params={"code": oidc_provider.login(sub, url), "state": state},
+        follow_redirects=False,
+    )
 
 
 def test_api_domains_get(db_model, api_app):
@@ -303,9 +338,10 @@ def test_api_delete_password_policy(api_app):
     assert_that(response.json(), has_entries(length=8))
 
 
-def test_sogo_auth_empty(api_app, unique):
-    """Getting sogo auth with empty credentials should return X-headers."""
-    response = api_app.get("/sogo-auth")
+@pytest.mark.parametrize("original_uri", ["/SOGo/dav/", "/Microsoft-Server-ActiveSync"])
+def test_sogo_auth_empty(original_uri, api_app):
+    """Getting sogo auth for DAV or EAS without credentials should return empty X-headers."""
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": original_uri})
     assert_that(response.headers, has_entries({
         "X-User": "",
         "X-Auth": "",
@@ -384,6 +420,160 @@ def test_sogo_auth_denied_not_reported(api_app, unique):
 
     assert response.status_code == 401
     queue.publish.assert_not_called()
+
+
+def test_sogo_auth_web_without_session(api_app):
+    """Getting sogo auth for the webmail without credentials or session should return 403."""
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    assert response.status_code == 403
+
+
+def test_sogo_auth_web_without_sso(api_app):
+    """Without single sign-on, getting sogo auth for the webmail without credentials should return empty X-headers for SOGo's login."""
+    api_app.app.dependency_overrides[get_oidc_client] = lambda: None
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    assert_that(response.headers, has_entries({
+        "X-User": "",
+        "X-Auth": "",
+        "X-Auth-Type": "",
+    }))
+
+
+def test_sso_login_without_sso(api_app):
+    """Without single sign-on, starting an SSO login should return 404."""
+    api_app.app.dependency_overrides[get_oidc_client] = lambda: None
+    response = api_app.get("/sso/login", follow_redirects=False)
+    assert response.status_code == 404
+
+
+def test_sogo_auth_session(api_app, oidc_provider, mailbox_username):
+    """Getting sogo auth with an SSO session should return its mailbox with the SOGo password."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, oidc_provider, sub)
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    basic = b64encode(f"{mailbox_username}:sso-password".encode()).decode()
+    assert_that(response.headers, has_entries({
+        "X-User": mailbox_username,
+        "X-Auth": f"Basic {basic}",
+        "X-Auth-Type": "Basic",
+    }))
+
+
+def test_sogo_auth_unknown_session(api_app):
+    """Getting sogo auth for the webmail with an unknown session should return 403."""
+    api_app.cookies.set(SESSION_COOKIE, "unknown")
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    assert response.status_code == 403
+
+
+def test_sso_login(api_app):
+    """Starting an SSO login should redirect to the provider and set the state cookie."""
+    response = api_app.get("/sso/login", follow_redirects=False)
+    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    assert response.cookies[STATE_COOKIE] == state
+
+
+def test_sso_callback_state_mismatch(api_app, oidc_provider, mailbox_username):
+    """A callback whose state is not the one of the browser's cookie should return 400."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    url = api_app.get("/sso/login", follow_redirects=False).headers["location"]
+    response = api_app.get("/sso/callback", params={"code": oidc_provider.login(sub, url), "state": "other"})
+    assert response.status_code == 400
+
+
+def test_sso_callback(api_app, oidc_provider, mailbox_username):
+    """A callback of an account with a mailbox should redirect to SOGo with a session cookie."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    response = sso_login(api_app, oidc_provider, sub)
+    assert response.headers["location"] == "/SOGo/"
+    assert_that(response.cookies, has_key(SESSION_COOKIE))
+
+
+def test_sso_callback_links_mailbox(api_app, oidc_provider, mailbox_username):
+    """The first callback by verified email should link the account to the mailbox."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, oidc_provider, sub)
+    response = api_app.get(f"/api/mailboxes/{mailbox_username}")
+    assert response.json()["identity_link"] == {"issuer": oidc_provider.issuer, "subject": sub}
+
+
+def test_sso_callback_expired_state(api_app, oidc_provider, mailbox_username):
+    """A callback whose state expired should return 400, to try again."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    url = api_app.get("/sso/login", follow_redirects=False).headers["location"]
+    api_app.cookies.set(STATE_COOKIE, "expired")
+    response = api_app.get("/sso/callback", params={"code": oidc_provider.login(sub, url), "state": "expired"})
+    assert response.status_code == 400
+
+
+def test_sso_callback_refused(api_app, oidc_provider, mailbox_username):
+    """A callback of an account outside the mail groups should return 403."""
+    sub = oidc_provider.add_user(groups=[], email=mailbox_username, email_verified=True)
+    response = sso_login(api_app, oidc_provider, sub)
+    assert response.status_code == 403
+
+
+def test_sso_callback_invalid_code(api_app):
+    """A callback with a code the provider does not know should return 400."""
+    response = api_app.get("/sso/login", follow_redirects=False)
+    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+    response = api_app.get("/sso/callback", params={"code": "unknown", "state": state})
+    assert response.status_code == 400
+
+
+def test_sso_logout(api_app, oidc_provider, mailbox_username):
+    """Logging out should end the SSO session."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, oidc_provider, sub)
+    api_app.get("/sso/logout", follow_redirects=False)
+    response = api_app.get("/sogo-auth", headers={"X-Original-URI": "/SOGo/"})
+    assert response.status_code == 403
+
+
+def test_sso_logout_redirects_to_provider(api_app, oidc_provider, mailbox_username):
+    """Logging out should redirect to the provider's logout, to end its session too."""
+    sub = oidc_provider.add_user(groups=["mail"], email=mailbox_username, email_verified=True)
+    sso_login(api_app, oidc_provider, sub)
+    response = api_app.get("/sso/logout", follow_redirects=False)
+    assert response.headers["location"].startswith(f"{oidc_provider.issuer}/logout?")
+
+
+def test_api_mailboxes_put_identity_link(api_app, mailbox_username, unique):
+    """Putting an identity_link should link the mailbox to the account."""
+    link = {"issuer": "https://id.example.com", "subject": unique("text")}
+    response = api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": link})
+    assert response.json()["identity_link"] == link
+
+
+def test_api_mailboxes_put_identity_link_none(api_app, mailbox_username, unique):
+    """Putting a null identity_link should unlink the mailbox."""
+    link = {"issuer": "https://id.example.com", "subject": unique("text")}
+    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": link})
+    response = api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": None})
+    assert response.json()["identity_link"] is None
+
+
+def test_api_mailboxes_put_identity_link_linked(api_app, mailbox_username, unique):
+    """Putting the identity_link of another mailbox should return 400."""
+    link = {"issuer": "https://id.example.com", "subject": unique("text")}
+    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": link})
+    local_part, domain, password = unique("text"), mailbox_username.split("@")[1], unique("password")
+    api_app.post("/api/mailboxes", json={
+        "local_part": local_part,
+        "domain": domain,
+        "password": password,
+        "password2": password,
+    })
+    response = api_app.put(f"/api/mailboxes/{local_part}@{domain}", json={"identity_link": link})
+    assert response.status_code == 400
+
+
+def test_api_mailboxes_delete_identity_link(api_app, mailbox_username, unique, db_session):
+    """Deleting a mailbox should delete its identity_link."""
+    link = {"issuer": "https://id.example.com", "subject": unique("text")}
+    api_app.put(f"/api/mailboxes/{mailbox_username}", json={"identity_link": link})
+    api_app.delete(f"/api/mailboxes/{mailbox_username}")
+    assert db_session.get(IdentityLinkModel, mailbox_username) is None
 
 
 def test_api_metrics_get(api_app):

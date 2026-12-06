@@ -27,6 +27,7 @@ from taramail.models import (
     BccMapsModel,
     DomainModel,
     FilterconfModel,
+    IdentityLinkModel,
     MailboxModel,
     Quota2Model,
     Quota2ReplicaModel,
@@ -107,6 +108,12 @@ class MailboxCreate(BaseModel):
         return v.lstrip("<").rstrip(">")
 
 
+class IdentityLink(BaseModel):
+
+    issuer: str
+    subject: str
+
+
 class MailboxDetails(BaseModel):
 
     username: EmailStr
@@ -135,6 +142,7 @@ class MailboxDetails(BaseModel):
     last_sso_login: dt | None
     sender_acl: list[str]
     extended_sender_acl: list[str]
+    identity_link: IdentityLink | None
 
 
 class MailboxUpdate(BaseModel):
@@ -158,6 +166,7 @@ class MailboxUpdate(BaseModel):
     tagged_mail_handler: TaggedMailHandler | None = None
     sender_acl: list[str] | None = None
     extended_sender_acl: list[str] | None = None
+    identity_link: IdentityLink | None = None
 
 
 @define(frozen=True)
@@ -219,6 +228,7 @@ class MailboxManager:
             last_sso_login=last_logins.get("SSO"),
             sender_acl=self._get_sender_acl(username, external=False),
             extended_sender_acl=self._get_sender_acl(username, external=True),
+            identity_link=self._get_identity_link(username),
         )
 
     def get_mailboxes(self) -> list[MailboxModel]:
@@ -333,6 +343,8 @@ class MailboxManager:
         if mailbox_update.name is not None:
             mailbox.name = mailbox_update.name
 
+        self._update_identity_link(username, mailbox_update)
+
         if mailbox_update.active is not None:
             alias = self.db.scalars(
                 select(AliasModel)
@@ -392,6 +404,7 @@ class MailboxManager:
         # self.db.execute(delete(PushoverModel).where(PushoverModel.username == username))
         self.db.execute(delete(Quota2Model).where(Quota2Model.username == username))
         self.db.execute(delete(Quota2ReplicaModel).where(Quota2ReplicaModel.username == username))
+        self.db.execute(delete(IdentityLinkModel).where(IdentityLinkModel.username == username))
         self.db.execute(delete(MailboxModel).where(MailboxModel.username == username))
         self.db.execute(delete(SenderAclModel).where(
             or_(
@@ -415,7 +428,27 @@ class MailboxManager:
 
         self.store.hdel("RL_VALUE", username)
 
-        # TODO: oauth
+    def _get_identity_link(self, username: EmailStr) -> IdentityLink | None:
+        link = self.db.get(IdentityLinkModel, username)
+        return link and IdentityLink(issuer=link.issuer, subject=link.subject)
+
+    def _update_identity_link(self, username: EmailStr, mailbox_update: MailboxUpdate) -> None:
+        """Link the mailbox to the account of the update, or unlink it with None."""
+        if "identity_link" not in mailbox_update.model_fields_set:
+            return
+
+        self.db.execute(delete(IdentityLinkModel).where(IdentityLinkModel.username == username))
+        link = mailbox_update.identity_link
+        if link is None:
+            return
+
+        if self.db.scalar(
+            select(IdentityLinkModel.username)
+            .where(IdentityLinkModel.issuer == link.issuer, IdentityLinkModel.subject == link.subject)
+        ):
+            raise MailboxValidationError(f"Account {link.subject} of {link.issuer} is linked to another mailbox")
+
+        self.db.add(IdentityLinkModel(username=username, issuer=link.issuer, subject=link.subject))
 
     def _get_sender_acl(self, username: EmailStr, external: bool) -> list[str]:
         return list(self.db.scalars(

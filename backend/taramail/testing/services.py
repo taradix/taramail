@@ -28,6 +28,9 @@ def env_vars():
         "CERT_SELF_SIGNED": "1",
         "MEMCACHED_ARGS": "-vv",
         "UNBOUND_CONF": "unbound.test.conf",
+        "OIDC_DISCOVERY_URL": "http://id.test.local/.well-known/openid-configuration",
+        "OIDC_CLIENT_ID": "mail",
+        "OIDC_CLIENT_SECRET": "test",
     }
 
 

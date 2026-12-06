@@ -10,27 +10,42 @@ from taramail.api import app as _api_app
 from taramail.deps import (
     get_db,
     get_memcached,
+    get_oidc_client,
     get_queue,
+    get_sogo_creds,
     get_store,
 )
 from taramail.exporter import app as _exporter_app
+from taramail.sogo import SogoCreds
 
 
 @pytest.fixture
-def api_app(db_session, memcached_store, redis_queue, redis_store):
+def sogo_creds(tmp_path):
+    """SOGo credentials file, like Dovecot generates on start."""
+    path = tmp_path / "cron.creds"
+    path.write_text("sogo@mail.local:sso-password")
+    return SogoCreds(path)
+
+
+@pytest.fixture
+def api_app(db_session, oidc_client, memcached_store, redis_queue, redis_store, sogo_creds):
     """API testing app."""
     _api_app.dependency_overrides[get_db] = lambda: db_session
     _api_app.dependency_overrides[get_memcached] = lambda: memcached_store
+    _api_app.dependency_overrides[get_oidc_client] = lambda: oidc_client
     _api_app.dependency_overrides[get_queue] = lambda: redis_queue
+    _api_app.dependency_overrides[get_sogo_creds] = lambda: sogo_creds
     _api_app.dependency_overrides[get_store] = lambda: redis_store
 
     url = db_session.bind.engine.url
     env = {
         "DBDRIVER": url.drivername,
         "DBNAME": url.database,
+        "SERVER_HOSTNAME": "mail.test.local",
+        "OIDC_ALLOWED_GROUPS": "mail,mail-admin",
     }
 
-    with patch.dict(os.environ, env), TestClient(_api_app) as client:
+    with patch.dict(os.environ, env), TestClient(_api_app, base_url="https://testserver") as client:
         yield client
 
 

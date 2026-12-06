@@ -19,6 +19,7 @@ services:
         condition: service_started
     volumes:
       - ./rspamd/custom/:/etc/rspamd/custom:z
+      - ./sogo/conf/:/etc/sogo/:ro,z
       - backend-docs:/app/docs/html:ro
       - mysql-socket-vol-1:/run/mysqld/
     environment:
@@ -27,6 +28,13 @@ services:
       - DBUSER=${DBUSER}
       - DBPASS=${DBPASS}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - SERVER_HOSTNAME=${SERVER_HOSTNAME}
+      - OIDC_DISCOVERY_URL=${OIDC_DISCOVERY_URL:-}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+      - OIDC_SCOPES=${OIDC_SCOPES:-}
+      - OIDC_GROUPS_CLAIM=${OIDC_GROUPS_CLAIM:-}
+      - OIDC_ALLOWED_GROUPS=${OIDC_ALLOWED_GROUPS:-}
     networks:
       default:
         aliases:

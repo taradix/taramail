@@ -65,6 +65,7 @@ docs = [
 taramail = "taramail.testing.fixtures"
 taramail-db = "taramail.testing.db"
 taramail-exporters = "taramail.testing.exporters"
+taramail-oidc = "taramail.testing.oidc"
 taramail-managers = "taramail.testing.managers"
 taramail-services = "taramail.testing.services"
 taramail-store = "taramail.testing.store"
