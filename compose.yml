@@ -477,7 +477,7 @@ services:
     restart: always
 
   rspamd:
-    image: rspamd/rspamd:4.3.1
+    image: rspamd/rspamd:4.3.2
     # Root to own the volume and the controller socket that dovecot and
     # postfix use; rspamd drops to _rspamd itself.
     user: root
