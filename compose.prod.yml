@@ -10,7 +10,6 @@ services:
     networks:
       default:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.241
-      taramid:
 
   nginx:
     networks:
@@ -21,6 +20,3 @@ networks:
   default:
     driver_opts:
       com.docker.network.bridge.name: br-taramail
-  taramid:
-    external: true
-    name: taramid_default
