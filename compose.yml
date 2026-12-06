@@ -51,7 +51,7 @@ services:
           target: /app/alembic
 
   blackbox-exporter:
-    image: prom/blackbox-exporter:v0.29.1
+    image: prom/blackbox-exporter:v0.30.0
     volumes:
       - ./blackbox_exporter/config.yml:/etc/blackbox_exporter/config.yml:ro
     networks:
