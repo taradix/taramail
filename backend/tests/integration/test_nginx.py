@@ -1,5 +1,8 @@
 """Integration tests for the nginx service."""
 
+import socket
+import ssl
+
 import pytest
 from hamcrest import assert_that, ends_with, has_entries, has_properties, starts_with
 from requests import HTTPError
@@ -67,3 +70,25 @@ def test_nginx_denies_api_from_docker_gateway(nginx_session, headers):
         nginx_session.get("/api/domains", headers=headers)
 
     assert_that(error.value.response, has_properties(status_code=403))
+
+
+def proxy_protocol_get(ip, path, client="192.168.1.10"):
+    """GET path from nginx's PROXY protocol listener, claiming client as the address, and return the status line."""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    with socket.create_connection((ip, 8443), timeout=10) as sock:
+        sock.sendall(f"PROXY TCP4 {client} {ip} 50000 8443\r\n".encode())
+        with context.wrap_socket(sock) as tls:
+            tls.sendall(f"GET {path} HTTP/1.1\r\nHost: {ip}\r\nConnection: close\r\n\r\n".encode())
+            return tls.makefile("rb").readline().decode().strip()
+
+
+def test_nginx_proxy_protocol_listener(nginx_service):
+    """The PROXY protocol listener on 8443 should serve the site like 443."""
+    assert_that(proxy_protocol_get(nginx_service.ip, "/"), starts_with("HTTP/1.1 301"))
+
+
+def test_nginx_proxy_protocol_denies_api(nginx_service):
+    """A PROXY header claiming a LAN client should not reach the API: it is allowed by the connecting peer."""
+    assert_that(proxy_protocol_get(nginx_service.ip, "/api/domains"), starts_with("HTTP/1.1 403"))
