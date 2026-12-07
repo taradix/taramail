@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import requests
 from hamcrest import (
     assert_that,
     contains_string,
@@ -107,6 +108,21 @@ def test_api_mailboxes_get(db_model, api_app):
     mailbox_model = db_model(MailboxModel)
     response = api_app.get("/api/mailboxes")
     assert_that(response.json(), has_item(mailbox_model.username))
+
+
+def test_api_mailboxes_post_reserved_domain(api_app, unique):
+    """Posting a mailbox whose address is invalid, like at a reserved domain, should be refused without creating it."""
+    domain, password = f"{unique('text')}.test", unique("password")
+    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    response = api_app.post("/api/mailboxes", json={
+        "local_part": "alice",
+        "domain": domain,
+        "password": password,
+        "password2": password,
+    })
+
+    assert response.status_code == 422
+    assert f"alice@{domain}" not in api_app.get("/api/mailboxes").json()
 
 
 def test_api_mailboxes_post(api_app, unique):
@@ -471,6 +487,13 @@ def test_sso_login(api_app):
     response = api_app.get("/sso/login", follow_redirects=False)
     state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
     assert response.cookies[STATE_COOKIE] == state
+
+
+def test_sso_login_provider_unavailable(api_app, oidc_provider):
+    """Starting an SSO login while the provider is unreachable should return 503."""
+    oidc_provider.error = requests.ConnectionError("unreachable")
+    response = api_app.get("/sso/login", follow_redirects=False)
+    assert response.status_code == 503
 
 
 def test_sso_callback_state_mismatch(api_app, oidc_provider, mailbox_username):

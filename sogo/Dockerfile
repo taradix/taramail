@@ -38,7 +38,9 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
   && apt-get purge -y wget \
   && apt-get autoclean \
   && rm -rf /var/lib/apt/lists/* \
-  && touch /etc/default/locale
+  && touch /etc/default/locale \
+  && sed -i "s|var UserLogoffPath = '';|var UserLogoffPath = '/sso/logout';|" /usr/lib/*/GNUstep/SOGo/Templates/UIxPageFrame.wox \
+  && grep -q "var UserLogoffPath = '/sso/logout';" /usr/lib/*/GNUstep/SOGo/Templates/UIxPageFrame.wox
 
 COPY bootstrap-sogo.sh \
   /

@@ -567,7 +567,12 @@ async def get_sogo_auth(
 
 @app.get("/sso/login", include_in_schema=False)
 def get_sso_login(sso: SSOManagerDep) -> RedirectResponse:
-    url, state = sso.start_login()
+    try:
+        url, state = sso.start_login()
+    except OIDCError as e:
+        logger.warning("mail UI: SSO provider unavailable: %s", e)
+        raise HTTPException(503, "The sign-in provider is unavailable, try again later") from None
+
     response = RedirectResponse(url)
     response.set_cookie(STATE_COOKIE, state, max_age=600, path="/sso/", secure=True, httponly=True, samesite="lax")
     return response
