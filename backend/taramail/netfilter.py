@@ -56,6 +56,11 @@ def is_ip(address):
     return True
 
 
+def get_static_whitelist(env=os.environ):
+    """Return the addresses netfilter never bans: EXTERNAL_RELAY_IPS, separated by commas or spaces."""
+    return set(env.get("EXTERNAL_RELAY_IPS", "").replace(",", " ").split())
+
+
 async def resolve_addresses(addresses):
     """Return IPs from a list of addresses that might be host names."""
     resolver = dns.asyncresolver.Resolver()
@@ -81,7 +86,6 @@ async def resolve_addresses(addresses):
 # Written by the servers before the message, so client text cannot come first.
 POSTFIX_PREFIX = r"^\w{3} [ \d]\d \d\d:\d\d:\d\d(?:\.\d+)? \S+ [\w/-]+\[\d+\]: "
 DOVECOT_PREFIX = r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d "
-SOGO_PREFIX = r"^\w{3} [ \d]\d \d\d:\d\d:\d\d sogod \[\d+\]: "
 
 
 class NetfilterError(Exception):
@@ -100,9 +104,6 @@ class NetfilterTables:
             "filter": {
                 "input": "",
                 "forward": "",
-            },
-            "nat": {
-                "postrouting": "",
             },
         }
     )
@@ -284,140 +285,6 @@ class NetfilterTables:
 
         if chain_handle:
             self.delete_chain("filter", self.name, chain_handle)
-
-    def snat(self, snat_target: str, source_address: str):
-        chain_name = self.chains["nat"]["postrouting"]
-
-        # no postrouting chain, may occur if docker has ipv6 disabled.
-        if not chain_name:
-            return
-
-        # Command: nft list chain <family> nat <chain_name>
-        rule_position = 0
-        rule_handle = None
-        rule_found = False
-        kernel_ruleset = self.list_chain(table="nat", name=chain_name)
-        for obj in kernel_ruleset["nftables"]:
-            if not obj.get("rule"):
-                continue
-
-            rule = obj["rule"]
-            if rule.get("comment") != self.comment:
-                rule_position += 1
-                continue
-            rule_found = True
-            rule_handle = rule["handle"]
-            break
-
-        dest_net = ipaddress.ip_network(source_address, strict=False)
-        target_net = ipaddress.ip_network(snat_target, strict=False)
-
-        if rule_found:
-            saddr_ip = rule["expr"][0]["match"]["right"]["prefix"]["addr"]
-            saddr_len = int(rule["expr"][0]["match"]["right"]["prefix"]["len"])
-
-            daddr_ip = rule["expr"][1]["match"]["right"]["prefix"]["addr"]
-            daddr_len = int(rule["expr"][1]["match"]["right"]["prefix"]["len"])
-
-            target_ip = rule["expr"][3]["snat"]["addr"]
-
-            saddr_net = ipaddress.ip_network(f"{saddr_ip}/{saddr_len}", strict=False)
-            daddr_net = ipaddress.ip_network(f"{daddr_ip}/{daddr_len}", strict=False)
-            current_target_net = ipaddress.ip_network(target_ip, strict=False)
-
-            if rule_position == 0:
-                if not all([
-                    dest_net == saddr_net,
-                    dest_net == daddr_net,
-                    target_net == current_target_net,
-                ]):
-                    # Position 0 , it is a mail rule , but it does not have the same parameters
-                    self.delete_rule("nat", chain_name, rule_handle)
-                    logger.info(
-                        "Remove rule for source network %(saddr_net)s to SNAT target %(target_net)s from"
-                        " %(family)s nat %(chain_name)s chain, rule does not match configured parameters",
-                        {
-                            "family": self.family,
-                            "saddr_net": saddr_net,
-                            "target_net": target_net,
-                            "chain_name": chain_name,
-                        },
-                    )
-            else:
-                # Position > 0 and is mail rule
-                self.delete_rule("nat", chain_name, rule_handle)
-                logger.info(
-                    "Remove rule for source network %(saddr_net)s to SNAT target %(target_net)s from %(family)s"
-                    " nat %(chain_name)s chain, rule is at position %(rule_position)s",
-                    {
-                        "family": self.family,
-                        "saddr_net": saddr_net,
-                        "target_net": target_net,
-                        "chain_name": chain_name,
-                        "rule_position": rule_position,
-                    },
-                )
-
-        else:
-            expr = [
-                {
-                    "match": {
-                        "op": "==",
-                        "left": {
-                            "payload": {
-                                "protocol": self.family,
-                                "field": "saddr",
-                            },
-                        },
-                        "right": {
-                            "prefix": {
-                                "addr": str(dest_net.network_address),
-                                "len": int(dest_net.prefixlen),
-                            },
-                        },
-                    },
-                },
-                {
-                    "match": {
-                        "op": "!=",
-                        "left": {
-                            "payload": {
-                                "protocol": self.family,
-                                "field": "daddr",
-                            },
-                        },
-                        "right": {
-                            "prefix": {
-                                "addr": str(dest_net.network_address),
-                                "len": int(dest_net.prefixlen),
-                            },
-                        },
-                    },
-                },
-                {
-                    "snat": {
-                        "addr": str(target_net.network_address),
-                    },
-                },
-                {
-                    "counter": {
-                        "family": self.family,
-                        "table": "nat",
-                        "packets": 0,
-                        "bytes": 0,
-                    },
-                },
-            ]
-            self.insert_rule("nat", chain_name, expr, comment=self.comment)
-            logger.info(
-                "Added %(family)s nat %(chain_name)s rule for source network %(dest_net)s to %(target_net)s",
-                {
-                    "family": self.family,
-                    "chain_name": chain_name,
-                    "dest_net": dest_net,
-                    "target_net": target_net,
-                },
-            )
 
     def get_chain_handle(self, table: str, name: str):
         expected = {
@@ -623,6 +490,8 @@ class Netfilter:
     banned = field(factory=dict)
     blacklist = field(factory=set)
     whitelist = field(factory=set)
+    # Trusted relays from EXTERNAL_RELAY_IPS, never banned in addition to F2B_WHITELIST.
+    static_whitelist = field(factory=set)
     lock = field(factory=asyncio.Lock)
 
     @classmethod
@@ -632,7 +501,8 @@ class Netfilter:
         comment = env.get("NETFILTER_CHAIN_COMMENT", "mail")
         ipv4_tables = NetfilterTables(name, comment, "ip").init_chains()
         ipv6_tables = NetfilterTables(name, comment, "ip6").init_chains()
-        return cls(store, ipv4_tables, ipv6_tables)
+        static_whitelist = get_static_whitelist(env)
+        return cls(store, ipv4_tables, ipv6_tables, static_whitelist=static_whitelist)
 
     @property
     def f2boptions(self):
@@ -852,7 +722,7 @@ class Netfilter:
                 await self.perm_ban(net=net, unban=True)
 
     async def update_whitelist(self):
-        whitelist = set(self.store.hgetall("F2B_WHITELIST"))
+        whitelist = set(self.store.hgetall("F2B_WHITELIST")) | self.static_whitelist
         new_whitelist = await resolve_addresses(whitelist)
         async with self.lock:
             if new_whitelist != self.whitelist:
@@ -863,6 +733,12 @@ class Netfilter:
                         "num": len(self.whitelist),
                     },
                 )
+
+        # Bans restored at start, or from before an address was whitelisted.
+        networks = [ipaddress.ip_network(net, False) for net in new_whitelist]
+        for net in list(self.banned):
+            if any(network.overlaps(ipaddress.ip_network(net)) for network in networks):
+                await self.unban(net)
 
     async def clear(self):
         """Remove the firewall rules, the active bans stay in Redis and are restored on the next start."""
@@ -956,7 +832,7 @@ class NetfilterService:
         queue = RedisQueue.from_env(env)
         docker = aiodocker.Docker()
         project = env.get("COMPOSE_PROJECT_NAME", "taramail")
-        logs = [ContainerLogs(docker, project, service) for service in ["dovecot", "postfix", "sogo"]]
+        logs = [ContainerLogs(docker, project, service) for service in ["dovecot", "nginx", "postfix"]]
         return cls(netfilter, queue, logs)
 
     @property
@@ -986,11 +862,9 @@ class NetfilterService:
                     r" user=<.*>, method=[^,]+, rip=([0-9a-f\.:]+), lip=[0-9a-f\.:]+,"
                 ),
             },
-            "sogo": {
-                7: (
-                    SOGO_PREFIX + r"SOGo\w* Login from '(?:[0-9a-f\.:]+, )*([0-9a-f\.:]+)' for user .+"
-                    r" might not have worked"
-                ),
+            # SOGo logs login names raw, a newline in one forges a whole line: nginx logs the failure instead.
+            "nginx": {
+                7: r"^SOGo login failed from ([0-9a-f\.:]+)$",
             },
         }
 
@@ -1049,18 +923,6 @@ class NetfilterService:
                 await self.netfilter.chain_order()
             except NetfilterError:
                 logger.exception("Chain order repair failed, retrying")
-
-    async def snat4(self, snat_target, delay=10):
-        while not self.stop_event.is_set():
-            await asyncio.sleep(delay)
-            async with self.netfilter.lock:
-                self.netfilter.ipv4_tables.snat(snat_target, os.getenv("IPV4_NETWORK", "172.22.1") + ".0/24")
-
-    async def snat6(self, snat_target, delay=10):
-        while not self.stop_event.is_set():
-            await asyncio.sleep(delay)
-            async with self.netfilter.lock:
-                self.netfilter.ipv6_tables.snat(snat_target, os.getenv("IPV6_NETWORK", "fd4d:6169:6c63:6f77::/64"))
 
     async def autopurge(self, delay=10):
         while not self.stop_event.is_set():
@@ -1128,16 +990,6 @@ async def _main(argv=None):  # pragma: no cover
         asyncio.create_task(service.blacklist()),
         asyncio.create_task(service.whitelist()),
     ]
-
-    if snat4_ip := os.getenv("SNAT_TO_SOURCE"):
-        snat4_ipo = ipaddress.ip_address(snat4_ip)
-        if type(snat4_ipo) is ipaddress.IPv4Address:
-            tasks.append(asyncio.create_task(service.snat4(snat4_ip)))
-
-    if snat6_ip := os.getenv("SNAT6_TO_SOURCE"):
-        snat6_ipo = ipaddress.ip_address(snat6_ip)
-        if type(snat6_ipo) is ipaddress.IPv6Address:
-            tasks.append(asyncio.create_task(service.snat6(snat6_ip)))
 
     try:
         await service.stop_event.wait()

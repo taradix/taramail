@@ -7,11 +7,8 @@ client address is the private bridge gateway, which netfilter never bans anyway.
 
 import asyncio
 import imaplib
-import json
 import socket
 import ssl
-import urllib.error
-import urllib.request
 
 import aiodocker
 import pytest
@@ -49,16 +46,6 @@ def smtp_non_smtp_command(host):
         s.recv(1024)
 
 
-def sogo_failed_login(host):
-    request = urllib.request.Request(
-        f"http://{host}:20000/SOGo/connect",
-        data=json.dumps({"userName": "nobody@example.com", "password": "wrong"}).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    with pytest.raises(urllib.error.HTTPError):
-        urllib.request.urlopen(request, timeout=10)  # noqa: S310
-
-
 async def test_netfilter_dovecot_failed_login(dovecot_service):
     """A failed IMAP login should match the dovecot rule in the dovecot container log."""
     rule_id, address = await match_logs(dovecot_service, "dovecot", lambda: imap_failed_login(dovecot_service.ip))
@@ -72,9 +59,3 @@ async def test_netfilter_postfix_non_smtp_command(postfix_service):
     assert rule_id == 4
     assert is_ip(address)
 
-
-async def test_netfilter_sogo_failed_login(sogo_service):
-    """A failed SOGo login should match the sogo rule in the sogo container log."""
-    rule_id, address = await match_logs(sogo_service, "sogo", lambda: sogo_failed_login(sogo_service.ip))
-    assert rule_id == 7
-    assert is_ip(address)

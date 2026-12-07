@@ -297,12 +297,11 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
       - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-taramail}
+      - EXTERNAL_RELAY_IPS=${EXTERNAL_RELAY_IPS:-}
       - IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - NETFILTER_CHAIN_NAME=${NETFILTER_CHAIN_NAME:-MAIL}
       - NETFILTER_CHAIN_COMMENT=${NETFILTER_CHAIN_COMMENT:-mail}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - SNAT_TO_SOURCE=${SNAT_TO_SOURCE:-}
-      - SNAT6_TO_SOURCE=${SNAT6_TO_SOURCE:-}
     network_mode: "host"
     command: netfilter
     restart: always
@@ -326,10 +325,10 @@ services:
       - backend-docs:/usr/share/nginx/html/docs:ro
       - certbot-certs:/etc/letsencrypt:ro,z
       - ./nginx/conf.d/:/etc/nginx/conf.d/:ro,z
+      - ./nginx/docker-entrypoint.d/40-trusted-proxies.sh:/docker-entrypoint.d/40-trusted-proxies.sh:ro,z
       - sogo-web-vol-1:/usr/lib/GNUstep/SOGo/
-    ports:
-      - '${HTTP_BIND:-}:${HTTP_PORT:-80}:80'
-      - '${HTTPS_BIND:-}:${HTTPS_PORT:-443}:443'
+    environment:
+      - NGINX_TRUSTED_PROXIES=${NGINX_TRUSTED_PROXIES:-}
     networks:
       default:
         aliases:

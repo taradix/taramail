@@ -19,6 +19,7 @@ from taramail.netfilter import (
     NetfilterService,
     NetfilterTables,
     get_ip,
+    get_static_whitelist,
     is_ip,
     main,
     parse_timestamp,
@@ -327,28 +328,34 @@ async def test_netfilter_update_whitelist(redis_store):
     assert netfilter.whitelist == {"127.0.0.1"}
 
 
-async def test_netfilter_service_snat4():
-    """Calling the service snat4 should call on the ipv4 tables."""
-    netfilter = Mock(lock=AsyncMock())
-    service = NetfilterService(netfilter, None)
+async def test_netfilter_update_whitelist_static(redis_store):
+    """Updating the whitelist should add the EXTERNAL_RELAY_IPS addresses to F2B_WHITELIST."""
+    redis_store.hset("F2B_WHITELIST", "127.0.0.1", 1)
+    netfilter = Netfilter(redis_store, None, None, static_whitelist={"192.0.2.1", "2001:db8::/64"})
 
-    netfilter.ipv4_tables.snat.side_effect = lambda *_: service.stop_event.set()
-
-    await service.snat4(None, 0)
-
-    netfilter.ipv4_tables.snat.assert_called_once()
+    await netfilter.update_whitelist()
+    assert netfilter.whitelist == {"127.0.0.1", "192.0.2.1", "2001:db8::/64"}
 
 
-async def test_netfilter_service_snat6():
-    """Calling the service snat6 should call on the ipv6 tables."""
-    netfilter = Mock(lock=AsyncMock())
-    service = NetfilterService(netfilter, None)
+def test_get_static_whitelist():
+    """EXTERNAL_RELAY_IPS should be whitelisted, separated by commas or spaces like in rspamd."""
+    env = {"EXTERNAL_RELAY_IPS": "192.0.2.1, 2001:db8::1 a.example"}
+    assert get_static_whitelist(env) == {"192.0.2.1", "2001:db8::1", "a.example"}
 
-    netfilter.ipv6_tables.snat.side_effect = lambda *_: service.stop_event.set()
 
-    await service.snat6(None, 0)
+def test_get_static_whitelist_unset():
+    """Without EXTERNAL_RELAY_IPS, nothing should be whitelisted."""
+    assert get_static_whitelist({}) == set()
 
-    netfilter.ipv6_tables.snat.assert_called_once()
+
+async def test_netfilter_update_whitelist_unbans(redis_store):
+    """Updating the whitelist should lift the active bans of whitelisted addresses, e.g. restored at start."""
+    netfilter = make_netfilter(redis_store)
+    netfilter.banned = {"192.0.2.1/32": time.time() + 60, "198.51.100.1/32": time.time() + 60}
+    netfilter.static_whitelist = {"192.0.2.0/24"}
+
+    await netfilter.update_whitelist()
+    assert list(netfilter.banned) == ["198.51.100.1/32"]
 
 
 async def test_netfilter_service_autopurge():
@@ -473,9 +480,19 @@ def test_netfilter_service_match_other_source(source, message):
             "1.2.3.4",
         ),
         (
-            "sogo",
-            "Nov 30 12:00:00 sogod [56]: SOGoRootPage Login from '9.9.9.9, 1.2.3.4' for user 'nobody@example.com'"
-            " might not have worked - password policy: 65535  grace: -1  expire: -1  bound: 0",
+            "postfix",
+            "Nov 30 12:00:00 test postfix/smtpd[1]: warning: non-SMTP command from unknown[1.2.3.4]:"
+            " mail UI: Invalid password for x by 9.9.9.9",
+            "1.2.3.4",
+        ),
+        (
+            "postfix",
+            "Nov 30 12:00:00 test postfix/smtpd[1]: warning: non-SMTP command from unknown[1.2.3.4]: x [9.9.9.9]: y",
+            "1.2.3.4",
+        ),
+        (
+            "F2B_CHANNEL",
+            "mail UI: Invalid password for admin\n by 1.2.3.4",
             "1.2.3.4",
         ),
         (
@@ -511,11 +528,31 @@ def test_netfilter_service_match(source, message, expected):
         ("postfix", "Nov 30 12:00:00 test postfix/smtpd[1]: x: warning: unknown[1.2.3.4]: SASL PLAIN authentication"
          " failed: y"),
         ("postfix", "warning: unknown[1.2.3.4]: SASL PLAIN authentication failed: y"),
+        ("postfix", "Nov 30 12:00:00 test postfix/smtpd[1]: NOQUEUE: reject: RCPT from unknown[1.2.3.4]: 554 5.7.1"
+         " Relay access denied; from=<NOQUEUE: reject: RCPT from [9.9.9.9] Protocol error x>"),
+        ("postfix", "Nov 30 12:00:00 test postfix/smtpd[1]: improper command pipelining after EHLO from"
+         " unknown[1.2.3.4]: warning: unknown[9.9.9.9]: SASL PLAIN authentication failed: x"),
+        ("nginx", "1.2.3.4 - - [01/Dec/2026:12:25:44 +0000] \"GET /SOGo login failed from 9.9.9.9 HTTP/2.0\" 404"),
     ],
 )
 def test_netfilter_service_match_none(source, message):
     """Lines that are not a failed login, or that only quote one, should not match."""
     assert NetfilterService(None, None).match(message, source) is None
+
+
+async def test_netfilter_service_ignores_forged_sogo_lines():
+    """A login name with newlines forges whole SOGo log lines, so no rule should ever read the sogo log."""
+    netfilter = AsyncMock()
+    service = NetfilterService.from_env(netfilter, {"REDIS_PASSWORD": "x"})
+    await service.logs[0].docker.close()
+    assert [logs.service for logs in service.logs] == ["dovecot", "nginx", "postfix"]
+
+    lines = (Path(__file__).parent / "logs" / "forged" / "sogo.log").read_text().splitlines()
+    for source in service.f2bregex:
+        for line in lines:
+            await service.handle(line, source)
+
+    netfilter.ban.assert_not_called()
 
 
 def make_netfilter(store):
