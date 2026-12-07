@@ -56,9 +56,9 @@ def is_ip(address):
     return True
 
 
-def split_addresses(value):
-    """Return the addresses or networks in value, separated by commas or spaces like EXTERNAL_RELAY_IPS."""
-    return set(value.replace(",", " ").split())
+def get_static_whitelist(env=os.environ):
+    """Return the addresses netfilter never bans: EXTERNAL_RELAY_IPS, separated by commas or spaces."""
+    return set(env.get("EXTERNAL_RELAY_IPS", "").replace(",", " ").split())
 
 
 async def resolve_addresses(addresses):
@@ -501,7 +501,7 @@ class Netfilter:
         comment = env.get("NETFILTER_CHAIN_COMMENT", "mail")
         ipv4_tables = NetfilterTables(name, comment, "ip").init_chains()
         ipv6_tables = NetfilterTables(name, comment, "ip6").init_chains()
-        static_whitelist = split_addresses(env.get("EXTERNAL_RELAY_IPS", ""))
+        static_whitelist = get_static_whitelist(env)
         return cls(store, ipv4_tables, ipv6_tables, static_whitelist=static_whitelist)
 
     @property

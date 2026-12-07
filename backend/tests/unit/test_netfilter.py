@@ -19,11 +19,11 @@ from taramail.netfilter import (
     NetfilterService,
     NetfilterTables,
     get_ip,
+    get_static_whitelist,
     is_ip,
     main,
     parse_timestamp,
     resolve_addresses,
-    split_addresses,
 )
 
 
@@ -337,14 +337,15 @@ async def test_netfilter_update_whitelist_static(redis_store):
     assert netfilter.whitelist == {"127.0.0.1", "192.0.2.1", "2001:db8::/64"}
 
 
-def test_split_addresses():
-    """Addresses should be split on commas or spaces, like EXTERNAL_RELAY_IPS in rspamd."""
-    assert split_addresses("192.0.2.1, 2001:db8::1 a.example") == {"192.0.2.1", "2001:db8::1", "a.example"}
+def test_get_static_whitelist():
+    """EXTERNAL_RELAY_IPS should be whitelisted, separated by commas or spaces like in rspamd."""
+    env = {"EXTERNAL_RELAY_IPS": "192.0.2.1, 2001:db8::1 a.example"}
+    assert get_static_whitelist(env) == {"192.0.2.1", "2001:db8::1", "a.example"}
 
 
-def test_split_addresses_empty():
-    """An empty value should give no addresses."""
-    assert split_addresses("") == set()
+def test_get_static_whitelist_unset():
+    """Without EXTERNAL_RELAY_IPS, nothing should be whitelisted."""
+    assert get_static_whitelist({}) == set()
 
 
 async def test_netfilter_update_whitelist_unbans(redis_store):
