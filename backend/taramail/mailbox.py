@@ -10,6 +10,7 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 from sqlalchemy import (
     delete,
@@ -106,6 +107,14 @@ class MailboxCreate(BaseModel):
     @classmethod
     def strip_brackets(cls, v: str, info: ValidationInfo) -> str:
         return v.lstrip("<").rstrip(">")
+
+    @model_validator(mode="after")
+    def validate_address(self) -> "MailboxCreate":
+        """Refuse addresses that the mailbox details would reject, before creating them."""
+        address = join_email(self.local_part, self.domain)
+        if not is_email(address):
+            raise ValueError(f"Invalid address: {address}")
+        return self
 
 
 class IdentityLink(BaseModel):
