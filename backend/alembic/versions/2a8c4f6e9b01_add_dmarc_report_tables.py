@@ -58,11 +58,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("dmarc_record_header_from_key", table_name="dmarc_record")
-    op.drop_index("dmarc_record_source_ip_key", table_name="dmarc_record")
-    op.drop_index("dmarc_record_report_id_key", table_name="dmarc_record")
+    # Dropping a table drops its indexes; MariaDB refuses to drop dmarc_record_report_id_key
+    # on its own because the report_id foreign key needs it.
     op.drop_table("dmarc_record")
-    op.drop_index("dmarc_report_begin_date_key", table_name="dmarc_report")
-    op.drop_index("dmarc_report_domain_key", table_name="dmarc_report")
-    op.drop_index("dmarc_report_report_id_key", table_name="dmarc_report")
     op.drop_table("dmarc_report")

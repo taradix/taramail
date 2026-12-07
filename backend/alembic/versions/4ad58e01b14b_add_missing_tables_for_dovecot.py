@@ -122,6 +122,5 @@ def downgrade() -> None:
     op.drop_table("settingsmap")
     op.drop_table("quarantine")
     op.drop_table("imapsync")
-    op.drop_index("filterconf_object_key", table_name="filterconf")
     op.drop_table("filterconf")
     # ### end Alembic commands ###

@@ -160,12 +160,9 @@ def downgrade() -> None:
     op.drop_table("sogo_sessions_folder")
     op.drop_table("sogo_quick_contact")
     op.drop_table("sogo_quick_appointment")
-    op.drop_index("sogo_folder_info_c_path_key", table_name="sogo_folder_info")
     op.drop_table("sogo_folder_info")
     op.drop_table("sogo_cache_folder")
     op.drop_table("sogo_alarms_folder")
     op.drop_table("sogo_admin")
-    op.drop_index("sogo_acl_c_uid_key", table_name="sogo_acl")
-    op.drop_index("sogo_acl_c_folder_id_key", table_name="sogo_acl")
     op.drop_table("sogo_acl")
     # ### end Alembic commands ###
