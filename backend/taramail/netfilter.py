@@ -100,9 +100,6 @@ class NetfilterTables:
                 "input": "",
                 "forward": "",
             },
-            "nat": {
-                "postrouting": "",
-            },
         }
     )
 
@@ -283,140 +280,6 @@ class NetfilterTables:
 
         if chain_handle:
             self.delete_chain("filter", self.name, chain_handle)
-
-    def snat(self, snat_target: str, source_address: str):
-        chain_name = self.chains["nat"]["postrouting"]
-
-        # no postrouting chain, may occur if docker has ipv6 disabled.
-        if not chain_name:
-            return
-
-        # Command: nft list chain <family> nat <chain_name>
-        rule_position = 0
-        rule_handle = None
-        rule_found = False
-        kernel_ruleset = self.list_chain(table="nat", name=chain_name)
-        for obj in kernel_ruleset["nftables"]:
-            if not obj.get("rule"):
-                continue
-
-            rule = obj["rule"]
-            if rule.get("comment") != self.comment:
-                rule_position += 1
-                continue
-            rule_found = True
-            rule_handle = rule["handle"]
-            break
-
-        dest_net = ipaddress.ip_network(source_address, strict=False)
-        target_net = ipaddress.ip_network(snat_target, strict=False)
-
-        if rule_found:
-            saddr_ip = rule["expr"][0]["match"]["right"]["prefix"]["addr"]
-            saddr_len = int(rule["expr"][0]["match"]["right"]["prefix"]["len"])
-
-            daddr_ip = rule["expr"][1]["match"]["right"]["prefix"]["addr"]
-            daddr_len = int(rule["expr"][1]["match"]["right"]["prefix"]["len"])
-
-            target_ip = rule["expr"][3]["snat"]["addr"]
-
-            saddr_net = ipaddress.ip_network(f"{saddr_ip}/{saddr_len}", strict=False)
-            daddr_net = ipaddress.ip_network(f"{daddr_ip}/{daddr_len}", strict=False)
-            current_target_net = ipaddress.ip_network(target_ip, strict=False)
-
-            if rule_position == 0:
-                if not all([
-                    dest_net == saddr_net,
-                    dest_net == daddr_net,
-                    target_net == current_target_net,
-                ]):
-                    # Position 0 , it is a mail rule , but it does not have the same parameters
-                    self.delete_rule("nat", chain_name, rule_handle)
-                    logger.info(
-                        "Remove rule for source network %(saddr_net)s to SNAT target %(target_net)s from"
-                        " %(family)s nat %(chain_name)s chain, rule does not match configured parameters",
-                        {
-                            "family": self.family,
-                            "saddr_net": saddr_net,
-                            "target_net": target_net,
-                            "chain_name": chain_name,
-                        },
-                    )
-            else:
-                # Position > 0 and is mail rule
-                self.delete_rule("nat", chain_name, rule_handle)
-                logger.info(
-                    "Remove rule for source network %(saddr_net)s to SNAT target %(target_net)s from %(family)s"
-                    " nat %(chain_name)s chain, rule is at position %(rule_position)s",
-                    {
-                        "family": self.family,
-                        "saddr_net": saddr_net,
-                        "target_net": target_net,
-                        "chain_name": chain_name,
-                        "rule_position": rule_position,
-                    },
-                )
-
-        else:
-            expr = [
-                {
-                    "match": {
-                        "op": "==",
-                        "left": {
-                            "payload": {
-                                "protocol": self.family,
-                                "field": "saddr",
-                            },
-                        },
-                        "right": {
-                            "prefix": {
-                                "addr": str(dest_net.network_address),
-                                "len": int(dest_net.prefixlen),
-                            },
-                        },
-                    },
-                },
-                {
-                    "match": {
-                        "op": "!=",
-                        "left": {
-                            "payload": {
-                                "protocol": self.family,
-                                "field": "daddr",
-                            },
-                        },
-                        "right": {
-                            "prefix": {
-                                "addr": str(dest_net.network_address),
-                                "len": int(dest_net.prefixlen),
-                            },
-                        },
-                    },
-                },
-                {
-                    "snat": {
-                        "addr": str(target_net.network_address),
-                    },
-                },
-                {
-                    "counter": {
-                        "family": self.family,
-                        "table": "nat",
-                        "packets": 0,
-                        "bytes": 0,
-                    },
-                },
-            ]
-            self.insert_rule("nat", chain_name, expr, comment=self.comment)
-            logger.info(
-                "Added %(family)s nat %(chain_name)s rule for source network %(dest_net)s to %(target_net)s",
-                {
-                    "family": self.family,
-                    "chain_name": chain_name,
-                    "dest_net": dest_net,
-                    "target_net": target_net,
-                },
-            )
 
     def get_chain_handle(self, table: str, name: str):
         expected = {
@@ -1056,18 +919,6 @@ class NetfilterService:
             except NetfilterError:
                 logger.exception("Chain order repair failed, retrying")
 
-    async def snat4(self, snat_target, delay=10):
-        while not self.stop_event.is_set():
-            await asyncio.sleep(delay)
-            async with self.netfilter.lock:
-                self.netfilter.ipv4_tables.snat(snat_target, os.getenv("IPV4_NETWORK", "172.22.1") + ".0/24")
-
-    async def snat6(self, snat_target, delay=10):
-        while not self.stop_event.is_set():
-            await asyncio.sleep(delay)
-            async with self.netfilter.lock:
-                self.netfilter.ipv6_tables.snat(snat_target, os.getenv("IPV6_NETWORK", "fd4d:6169:6c63:6f77::/64"))
-
     async def autopurge(self, delay=10):
         while not self.stop_event.is_set():
             await asyncio.sleep(delay)
@@ -1134,16 +985,6 @@ async def _main(argv=None):  # pragma: no cover
         asyncio.create_task(service.blacklist()),
         asyncio.create_task(service.whitelist()),
     ]
-
-    if snat4_ip := os.getenv("SNAT_TO_SOURCE"):
-        snat4_ipo = ipaddress.ip_address(snat4_ip)
-        if type(snat4_ipo) is ipaddress.IPv4Address:
-            tasks.append(asyncio.create_task(service.snat4(snat4_ip)))
-
-    if snat6_ip := os.getenv("SNAT6_TO_SOURCE"):
-        snat6_ipo = ipaddress.ip_address(snat6_ip)
-        if type(snat6_ipo) is ipaddress.IPv6Address:
-            tasks.append(asyncio.create_task(service.snat6(snat6_ip)))
 
     try:
         await service.stop_event.wait()

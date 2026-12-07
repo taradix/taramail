@@ -353,30 +353,6 @@ async def test_netfilter_update_whitelist_unbans(redis_store):
     assert list(netfilter.banned) == ["198.51.100.1/32"]
 
 
-async def test_netfilter_service_snat4():
-    """Calling the service snat4 should call on the ipv4 tables."""
-    netfilter = Mock(lock=AsyncMock())
-    service = NetfilterService(netfilter, None)
-
-    netfilter.ipv4_tables.snat.side_effect = lambda *_: service.stop_event.set()
-
-    await service.snat4(None, 0)
-
-    netfilter.ipv4_tables.snat.assert_called_once()
-
-
-async def test_netfilter_service_snat6():
-    """Calling the service snat6 should call on the ipv6 tables."""
-    netfilter = Mock(lock=AsyncMock())
-    service = NetfilterService(netfilter, None)
-
-    netfilter.ipv6_tables.snat.side_effect = lambda *_: service.stop_event.set()
-
-    await service.snat6(None, 0)
-
-    netfilter.ipv6_tables.snat.assert_called_once()
-
-
 async def test_netfilter_service_autopurge():
     """Calling the service autopurge should autopurge the netfilter."""
     netfilter = AsyncMock()

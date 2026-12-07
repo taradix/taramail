@@ -302,8 +302,6 @@ services:
       - NETFILTER_CHAIN_NAME=${NETFILTER_CHAIN_NAME:-MAIL}
       - NETFILTER_CHAIN_COMMENT=${NETFILTER_CHAIN_COMMENT:-mail}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - SNAT_TO_SOURCE=${SNAT_TO_SOURCE:-}
-      - SNAT6_TO_SOURCE=${SNAT6_TO_SOURCE:-}
     network_mode: "host"
     command: netfilter
     restart: always
