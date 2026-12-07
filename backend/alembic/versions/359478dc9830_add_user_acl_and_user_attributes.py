@@ -121,8 +121,5 @@ def downgrade() -> None:
     )
     op.drop_table("user_attributes")
     op.drop_table("user_acl")
-    op.drop_index("app_passwd_password", table_name="app_passwd")
-    op.drop_index("app_passwd_mailbox", table_name="app_passwd")
-    op.drop_index("app_passwd_domain", table_name="app_passwd")
     op.drop_table("app_passwd")
     # ### end Alembic commands ###

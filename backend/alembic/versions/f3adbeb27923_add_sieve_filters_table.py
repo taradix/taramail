@@ -83,8 +83,6 @@ def downgrade() -> None:
             break
     op.create_foreign_key(None, 'user_acl', 'mailbox', ['username'], ['username'])
 
-    op.drop_index('sieve_filters_username_key', table_name='sieve_filters')
-    op.drop_index('sieve_filters_script_desc_key', table_name='sieve_filters')
     op.drop_table('sieve_filters')
     SieveAfterView.drop(op)
     SieveBeforeView.drop(op)
