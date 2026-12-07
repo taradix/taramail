@@ -183,7 +183,7 @@ services:
     volumes:
       - ./dovecot/conf:/etc/dovecot:z
       - ./dovecot/templates:/templates:z
-      - certbot-certs:/etc/letsencrypt:ro,z
+      - certbot-certs:/etc/letsencrypt:ro
       - ./sogo/conf/:/etc/sogo/:z
       - vmail-vol-1:/var/vmail
       - vmail-index-vol-1:/var/vmail_index
@@ -324,7 +324,7 @@ services:
         condition: service_started
     volumes:
       - backend-docs:/usr/share/nginx/html/docs:ro
-      - certbot-certs:/etc/letsencrypt:ro,z
+      - certbot-certs:/etc/letsencrypt:ro
       - ./nginx/conf.d/:/etc/nginx/conf.d/:ro,z
       - sogo-web-vol-1:/usr/lib/GNUstep/SOGo/
     ports:
@@ -385,7 +385,7 @@ services:
         condition: service_healthy
     volumes:
       - ./postfix/conf:/opt/postfix/conf-source:ro,z
-      - certbot-certs:/etc/letsencrypt:ro,z
+      - certbot-certs:/etc/letsencrypt:ro
       - postfix-vol-1:/var/spool/postfix
       - rspamd-vol-1:/var/lib/rspamd
       - mysql-socket-vol-1:/run/mysqld/
