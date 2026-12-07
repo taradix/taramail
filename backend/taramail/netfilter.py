@@ -56,6 +56,11 @@ def is_ip(address):
     return True
 
 
+def split_addresses(value):
+    """Return the addresses or networks in value, separated by commas or spaces like EXTERNAL_RELAY_IPS."""
+    return set(value.replace(",", " ").split())
+
+
 async def resolve_addresses(addresses):
     """Return IPs from a list of addresses that might be host names."""
     resolver = dns.asyncresolver.Resolver()
@@ -496,7 +501,7 @@ class Netfilter:
         comment = env.get("NETFILTER_CHAIN_COMMENT", "mail")
         ipv4_tables = NetfilterTables(name, comment, "ip").init_chains()
         ipv6_tables = NetfilterTables(name, comment, "ip6").init_chains()
-        static_whitelist = set(env.get("EXTERNAL_RELAY_IPS", "").replace(",", " ").split())
+        static_whitelist = split_addresses(env.get("EXTERNAL_RELAY_IPS", ""))
         return cls(store, ipv4_tables, ipv6_tables, static_whitelist=static_whitelist)
 
     @property

@@ -23,6 +23,7 @@ from taramail.netfilter import (
     main,
     parse_timestamp,
     resolve_addresses,
+    split_addresses,
 )
 
 
@@ -336,11 +337,14 @@ async def test_netfilter_update_whitelist_static(redis_store):
     assert netfilter.whitelist == {"127.0.0.1", "192.0.2.1", "2001:db8::/64"}
 
 
-@patch("taramail.netfilter.NetfilterTables")
-def test_netfilter_from_env_whitelist(tables):
-    """EXTERNAL_RELAY_IPS should be whitelisted, separated by commas or spaces like in rspamd."""
-    netfilter = Netfilter.from_env({"REDIS_PASSWORD": "x", "EXTERNAL_RELAY_IPS": "192.0.2.1, 2001:db8::1 a.example"})
-    assert netfilter.static_whitelist == {"192.0.2.1", "2001:db8::1", "a.example"}
+def test_split_addresses():
+    """Addresses should be split on commas or spaces, like EXTERNAL_RELAY_IPS in rspamd."""
+    assert split_addresses("192.0.2.1, 2001:db8::1 a.example") == {"192.0.2.1", "2001:db8::1", "a.example"}
+
+
+def test_split_addresses_empty():
+    """An empty value should give no addresses."""
+    assert split_addresses("") == set()
 
 
 async def test_netfilter_update_whitelist_unbans(redis_store):
