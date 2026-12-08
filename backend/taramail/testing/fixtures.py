@@ -43,9 +43,13 @@ def api_app(db_session, oidc_client, memcached_store, redis_queue, redis_store, 
         "DBNAME": url.database,
         "SERVER_HOSTNAME": "mail.test.local",
         "OIDC_ALLOWED_GROUPS": "mail,mail-admin",
+        "API_TOKEN": "test-token",
+        "OIDC_API_CLIENT_ID": "taramail-cli",
+        "OIDC_ADMIN_GROUP": "mail-admin",
     }
 
-    with patch.dict(os.environ, env), TestClient(_api_app, base_url="https://testserver") as client:
+    headers = {"Authorization": "Bearer test-token"}
+    with patch.dict(os.environ, env), TestClient(_api_app, base_url="https://testserver", headers=headers) as client:
         yield client
 
 

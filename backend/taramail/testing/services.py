@@ -31,6 +31,7 @@ def env_vars():
         "OIDC_DISCOVERY_URL": "http://id.test.local/.well-known/openid-configuration",
         "OIDC_CLIENT_ID": "mail",
         "OIDC_CLIENT_SECRET": "test",
+        "API_TOKEN": "test",
     }
 
 
@@ -71,9 +72,11 @@ def api_service(compose_server):
 
 
 @pytest.fixture(scope="session")
-def api_session(api_service):
+def api_session(api_service, env_vars):
     """API HTTP session to the service fixture."""
-    return HTTPSession(f"http://{api_service.ip}/")
+    session = HTTPSession(f"http://{api_service.ip}/")
+    session.headers["Authorization"] = f"Bearer {env_vars['API_TOKEN']}"
+    return session
 
 
 @pytest.fixture(scope="session")

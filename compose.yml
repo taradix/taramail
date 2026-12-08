@@ -36,6 +36,9 @@ services:
       - OIDC_SCOPES=${OIDC_SCOPES:-}
       - OIDC_GROUPS_CLAIM=${OIDC_GROUPS_CLAIM:-}
       - OIDC_ALLOWED_GROUPS=${OIDC_ALLOWED_GROUPS:-}
+      - OIDC_API_CLIENT_ID=${OIDC_API_CLIENT_ID:-}
+      - OIDC_ADMIN_GROUP=${OIDC_ADMIN_GROUP:-}
+      - API_TOKEN=${API_TOKEN:-}
     networks:
       default:
         aliases:

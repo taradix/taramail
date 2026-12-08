@@ -703,3 +703,69 @@ def test_api_transports_delete(api_app, unique):
     api_app.delete(f"/api/transports/{transport_id}")
     response = api_app.get(f"/api/transports/{transport_id}")
     assert response.status_code == 404
+
+
+def oauth_token(oidc_provider, client_id="taramail-cli", **claims):
+    """Access token of a new account, issued to client_id."""
+    sub = oidc_provider.add_user(**claims)
+    token = f"oauth-{sub}"
+    oidc_provider.access_tokens[token] = sub
+    oidc_provider.token_clients[token] = client_id
+    return token
+
+
+def test_api_without_token(api_app):
+    """A request to the API without a token should return 401 with a Bearer challenge."""
+    del api_app.headers["Authorization"]
+    response = api_app.get("/api/domains")
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize("authorization", ["Bearer wrong", "Basic dGVzdC10b2tlbg==", "test-token"])
+def test_api_invalid_token(api_app, authorization):
+    """A request to the API with another token, or not as a Bearer, should return 401."""
+    response = api_app.get("/api/domains", headers={"Authorization": authorization})
+    assert response.status_code == 401
+
+
+def test_api_token_without_sso(api_app):
+    """The API token should authorize the API without single sign-on."""
+    api_app.app.dependency_overrides[get_oidc_client] = lambda: None
+    response = api_app.get("/api/domains")
+    assert response.status_code == 200
+
+
+def test_api_oauth_admin(api_app, oidc_provider):
+    """An access token of an admin for the API client should authorize the API."""
+    token = oauth_token(oidc_provider, groups=["mail", "mail-admin"])
+    response = api_app.get("/api/domains", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+
+
+def test_api_oauth_not_admin(api_app, oidc_provider):
+    """An access token of an account outside the admin group should return 403."""
+    token = oauth_token(oidc_provider, groups=["mail"])
+    response = api_app.get("/api/domains", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+
+
+def test_api_oauth_other_client(api_app, oidc_provider):
+    """An access token of an admin issued to another client should return 401."""
+    token = oauth_token(oidc_provider, client_id="other", groups=["mail-admin"])
+    response = api_app.get("/api/domains", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
+
+
+def test_api_oauth_provider_unavailable(api_app, oidc_provider):
+    """An access token while the provider is unreachable should return 503."""
+    oidc_provider.error = requests.ConnectionError("unreachable")
+    response = api_app.get("/api/domains", headers={"Authorization": "Bearer unknown"})
+    assert response.status_code == 503
+
+
+def test_api_openapi_without_token(api_app):
+    """The OpenAPI schema should not need a token, so the CLI can build its commands."""
+    del api_app.headers["Authorization"]
+    response = api_app.get("/api/openapi.json")
+    assert response.status_code == 200

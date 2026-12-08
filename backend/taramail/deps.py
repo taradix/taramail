@@ -1,5 +1,6 @@
 """FastAPI dependencies."""
 
+import logging
 import os
 from functools import partial
 from typing import Annotated
@@ -8,14 +9,26 @@ from fastapi import (
     Depends,
     HTTPException,
 )
+from fastapi.security import (
+    HTTPAuthorizationCredentials,
+    HTTPBearer,
+)
 from taraqueue import Queue
 from taraqueue.redis import RedisQueue
 
+from taramail.admin import (
+    AdminAuth,
+    AdminAuthError,
+    AdminDeniedError,
+)
 from taramail.db import (
     DBSession,
     get_db_session,
 )
-from taramail.oidc import OIDCClient
+from taramail.oidc import (
+    OIDCClient,
+    OIDCError,
+)
 from taramail.sogo import SogoCreds
 from taramail.sso import SSOManager
 from taramail.store import (
@@ -79,6 +92,36 @@ def get_sso_manager(sso: OptionalSSOManagerDep):
     return sso
 
 SSOManagerDep = Annotated[SSOManager, Depends(get_sso_manager)]
+
+
+def get_admin_auth(oidc: OIDCClientDep):
+    return AdminAuth(
+        api_token=os.environ.get("API_TOKEN") or None,
+        oidc=oidc,
+        client_id=os.environ.get("OIDC_API_CLIENT_ID") or None,
+        admin_group=os.environ.get("OIDC_ADMIN_GROUP") or None,
+        groups_claim=os.environ.get("OIDC_GROUPS_CLAIM") or "groups",
+    )
+
+AdminAuthDep = Annotated[AdminAuth, Depends(get_admin_auth)]
+
+bearer = HTTPBearer(auto_error=False)
+
+
+def require_admin(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    auth: AdminAuthDep,
+) -> str:
+    """Return the name of the admin making the request, or answer 401, 403 or 503."""
+    try:
+        return auth.authenticate(credentials and credentials.credentials)
+    except AdminAuthError as e:
+        raise HTTPException(401, str(e), headers={"WWW-Authenticate": "Bearer"}) from None
+    except AdminDeniedError:
+        raise HTTPException(403, "Not an admin") from None
+    except OIDCError as e:
+        logging.getLogger("uvicorn").warning("API: OIDC provider unavailable: %s", e)
+        raise HTTPException(503, "The sign-in provider is unavailable, try again later") from None
 
 
 def get_sogo_creds():
