@@ -8,7 +8,7 @@ from taramail.api_token import (
     ApiTokenManager,
     ApiTokenNotFoundError,
     ApiTokenValidationError,
-    hash_token,
+    hash_api_token,
 )
 
 
@@ -20,7 +20,7 @@ def tokens(db_session):
 def test_api_token_manager_create_token(tokens):
     """A new token should be stored by its hash, never as itself."""
     model, token = tokens.create_token(ApiTokenCreate(name="laptop"))
-    assert model.token_hash == hash_token(token)
+    assert model.token_hash == hash_api_token(token)
     assert model.token_hash != token
     assert [m.name for m in tokens.get_tokens()] == ["laptop"]
 

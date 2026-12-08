@@ -52,7 +52,7 @@ class ApiTokenCreated(ApiTokenDetails):
     token: str
 
 
-def hash_token(token: str) -> str:
+def hash_api_token(token: str) -> str:
     """Hash of a token to store: SHA-256 is enough for random tokens, and can be looked up."""
     return sha256(token.encode()).hexdigest()
 
@@ -72,7 +72,7 @@ class ApiTokenManager:
             raise ApiTokenValidationError("Name cannot be empty")
 
         token = token_urlsafe(32)
-        model = ApiTokenModel(name=name, token_hash=hash_token(token), access=create.access)
+        model = ApiTokenModel(name=name, token_hash=hash_api_token(token), access=create.access)
         self.db.add(model)
         try:
             self.db.flush()
@@ -89,7 +89,7 @@ class ApiTokenManager:
     def use_token(self, token: str) -> ApiTokenModel | None:
         """Return the model of the token, recording its use, or None for an unknown token."""
         model = self.db.scalars(
-            select(ApiTokenModel).where(ApiTokenModel.token_hash == hash_token(token))
+            select(ApiTokenModel).where(ApiTokenModel.token_hash == hash_api_token(token))
         ).one_or_none()
         if model is not None:
             model.last_used = datetime.now(UTC)
