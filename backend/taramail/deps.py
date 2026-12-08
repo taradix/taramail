@@ -21,9 +21,8 @@ from taramail.admin import (
     AdminAuth,
     AdminAuthError,
     AdminDeniedError,
-    ApiTokenManager,
-    is_loopback,
 )
+from taramail.api_token import ApiTokenManager
 from taramail.db import (
     DBSession,
     db_transaction,
@@ -129,15 +128,11 @@ def require_admin(
     auth: AdminAuthDep,
 ) -> str:
     """Return the name of the admin making the request, or answer 401, 403 or 503."""
-    # The TCP peer, never X-Real-IP or X-Forwarded-For: only a client inside the
-    # API container, like `docker compose exec api taramail`, connects from loopback.
-    # Uvicorn only trusts X-Forwarded-For from loopback, so it can't fake this.
-    if request.client and is_loopback(request.client.host):
-        return "localhost"
-
+    # The TCP peer: uvicorn only replaces it from X-Forwarded-For sent by loopback.
+    client_host = request.client and request.client.host
     try:
         with db_transaction(auth.tokens.db):
-            return auth.authenticate(credentials and credentials.credentials, request.method)
+            return auth.authenticate(credentials and credentials.credentials, request.method, client_host)
     except AdminAuthError as e:
         raise HTTPException(401, str(e), headers={"WWW-Authenticate": "Bearer"}) from None
     except AdminDeniedError as e:

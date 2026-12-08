@@ -6,11 +6,11 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from taramail.admin import (
+from taramail.api import app as _api_app
+from taramail.api_token import (
     ApiTokenCreate,
     ApiTokenManager,
 )
-from taramail.api import app as _api_app
 from taramail.deps import (
     get_db,
     get_memcached,

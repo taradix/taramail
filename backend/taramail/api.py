@@ -41,14 +41,6 @@ from prometheus_client import (
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import EmailStr
 
-from taramail.admin import (
-    ApiTokenAlreadyExistsError,
-    ApiTokenCreate,
-    ApiTokenCreated,
-    ApiTokenDetails,
-    ApiTokenNotFoundError,
-    ApiTokenValidationError,
-)
 from taramail.alias import (
     AliasAlreadyExistsError,
     AliasCreate,
@@ -57,6 +49,14 @@ from taramail.alias import (
     AliasNotFoundError,
     AliasUpdate,
     AliasValidationError,
+)
+from taramail.api_token import (
+    ApiTokenAlreadyExistsError,
+    ApiTokenCreate,
+    ApiTokenCreated,
+    ApiTokenDetails,
+    ApiTokenNotFoundError,
+    ApiTokenValidationError,
 )
 from taramail.auth import (
     AuthContext,
