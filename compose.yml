@@ -461,7 +461,7 @@ services:
     restart: always
 
   redis:
-    image: redis:8.12.1-alpine
+    image: redis:8.12.2-alpine
     volumes:
       - redis-vol-1:/data/
     networks:
