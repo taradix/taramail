@@ -63,6 +63,7 @@ def make_args_parser():
     epilog = dedent(f"""\
     environments:
       TARAMAIL_API_URL     URL of the API (default: {DEFAULT_API_URL})
+      TARAMAIL_API_TOKEN   token from post_token, not needed inside the api container
     """)
     args_parser = ArgumentParser(
         epilog=epilog,
@@ -180,6 +181,8 @@ def main(argv=None):
 
     parser = make_args_parser()
     session = HTTPSession(api_url)
+    if api_token := os.getenv("TARAMAIL_API_TOKEN"):
+        session.headers["Authorization"] = f"Bearer {api_token}"
     try:
         schema = get_openapi_schema(session)
     except RequestException as e:

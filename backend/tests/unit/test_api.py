@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
+from fastapi.testclient import TestClient
 from hamcrest import (
     assert_that,
     contains_string,
@@ -703,3 +704,146 @@ def test_api_transports_delete(api_app, unique):
     api_app.delete(f"/api/transports/{transport_id}")
     response = api_app.get(f"/api/transports/{transport_id}")
     assert response.status_code == 404
+
+
+def oauth_token(oidc_provider, client_id="taramail-cli", **claims):
+    """Access token of a new account, issued to client_id."""
+    sub = oidc_provider.add_user(**claims)
+    token = f"oauth-{sub}"
+    oidc_provider.access_tokens[token] = sub
+    oidc_provider.token_clients[token] = client_id
+    return token
+
+
+def test_api_without_token(api_app):
+    """A request to the API without a token should return 401 with a Bearer challenge."""
+    del api_app.headers["Authorization"]
+    response = api_app.get("/api/domains")
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize("authorization", ["Bearer wrong", "Basic dGVzdA=="])
+def test_api_invalid_token(api_app, authorization):
+    """A request to the API with an unknown token, or not as a Bearer, should return 401."""
+    response = api_app.get("/api/domains", headers={"Authorization": authorization})
+    assert response.status_code == 401
+
+
+def test_api_token_not_bearer(api_app):
+    """A valid token not sent as a Bearer should return 401."""
+    token = api_app.headers["Authorization"].removeprefix("Bearer ")
+    response = api_app.get("/api/domains", headers={"Authorization": token})
+    assert response.status_code == 401
+
+
+def test_api_token_without_sso(api_app):
+    """An API token should authorize the API without single sign-on."""
+    api_app.app.dependency_overrides[get_oidc_client] = lambda: None
+    response = api_app.get("/api/domains")
+    assert response.status_code == 200
+
+
+def test_api_oauth_admin(api_app, oidc_provider):
+    """An access token of an admin for the API client should authorize the API."""
+    token = oauth_token(oidc_provider, groups=["mail", "mail-admin"])
+    response = api_app.get("/api/domains", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+
+
+def test_api_oauth_not_admin(api_app, oidc_provider):
+    """An access token of an account outside the admin group should return 403."""
+    token = oauth_token(oidc_provider, groups=["mail"])
+    response = api_app.get("/api/domains", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+
+
+def test_api_oauth_other_client(api_app, oidc_provider):
+    """An access token of an admin issued to another client should return 401."""
+    token = oauth_token(oidc_provider, client_id="other", groups=["mail-admin"])
+    response = api_app.get("/api/domains", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
+
+
+def test_api_oauth_provider_unavailable(api_app, oidc_provider):
+    """An access token while the provider is unreachable should return 503."""
+    oidc_provider.error = requests.ConnectionError("unreachable")
+    response = api_app.get("/api/domains", headers={"Authorization": "Bearer unknown"})
+    assert response.status_code == 503
+
+
+def test_api_openapi_without_token(api_app):
+    """The OpenAPI schema should not need a token, so the CLI can build its commands."""
+    del api_app.headers["Authorization"]
+    response = api_app.get("/api/openapi.json")
+    assert response.status_code == 200
+
+
+def test_api_loopback_without_token(api_app):
+    """A request from loopback, like the CLI inside the container, should need no token."""
+    with TestClient(api_app.app, base_url="https://testserver", client=("127.0.0.1", 50000)) as client:
+        response = client.get("/api/domains")
+
+    assert response.status_code == 200
+
+
+def test_api_forwarded_loopback_without_token(api_app):
+    """A request claiming loopback in a header should still need a token."""
+    del api_app.headers["Authorization"]
+    response = api_app.get("/api/domains", headers={"X-Forwarded-For": "127.0.0.1", "X-Real-IP": "127.0.0.1"})
+    assert response.status_code == 401
+
+
+def test_api_tokens_post(api_app):
+    """Posting a token should return it once, and it should authorize the API."""
+    response = api_app.post("/api/tokens", json={"name": "laptop"})
+    assert_that(response.json(), has_entries(name="laptop", access="rw", last_used=None))
+    token = response.json()["token"]
+    response = api_app.get("/api/domains", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+
+
+def test_api_tokens_get(api_app):
+    """Getting tokens should list them, without the tokens or their hashes."""
+    api_app.post("/api/tokens", json={"name": "laptop"})
+    response = api_app.get("/api/tokens")
+    assert_that(response.json(), has_item(has_entries(name="laptop")))
+    for token in response.json():
+        assert_that(token, not_(has_key("token")))
+        assert_that(token, not_(has_key("token_hash")))
+
+
+def test_api_tokens_get_last_used(api_app):
+    """Getting tokens should show when the one of the request was last used."""
+    response = api_app.get("/api/tokens")
+    assert_that(response.json(), has_item(has_entries(name="test", last_used=not_(None))))
+
+
+def test_api_tokens_post_duplicate(api_app):
+    """Posting a token with the name of another should return 409."""
+    response = api_app.post("/api/tokens", json={"name": "test"})
+    assert response.status_code == 409
+
+
+def test_api_tokens_delete(api_app):
+    """Deleting a token should revoke it."""
+    response = api_app.post("/api/tokens", json={"name": "laptop"})
+    token_id, token = response.json()["id"], response.json()["token"]
+    api_app.delete(f"/api/tokens/{token_id}")
+    response = api_app.get("/api/domains", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401
+
+
+def test_api_tokens_delete_unknown(api_app):
+    """Deleting an unknown token should return 404."""
+    response = api_app.delete("/api/tokens/0")
+    assert response.status_code == 404
+
+
+def test_api_read_only_token(api_app, unique):
+    """A read-only token should read the API, but writing should return 403."""
+    token = api_app.post("/api/tokens", json={"name": "monitor", "access": "ro"}).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert api_app.get("/api/domains", headers=headers).status_code == 200
+    response = api_app.post("/api/domains", json={"domain": unique("domain"), "restart_sogo": False}, headers=headers)
+    assert response.status_code == 403

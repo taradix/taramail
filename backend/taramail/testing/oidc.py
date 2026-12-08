@@ -41,7 +41,8 @@ class FakeOIDCProvider:
     raised by every request, like an unreachable provider. Without
     `rotate_refresh_tokens`, a refresh keeps its refresh token and returns
     none. `on_refresh` runs during a refresh, like a request arriving
-    meanwhile.
+    meanwhile. `token_clients` holds the client of each access token, the
+    provider's client by default.
     """
 
     issuer: str = "https://id.test.local/realms/taram"
@@ -51,6 +52,7 @@ class FakeOIDCProvider:
     codes: dict = field(factory=dict)
     access_tokens: dict = field(factory=dict)
     refresh_tokens: dict = field(factory=dict)
+    token_clients: dict = field(factory=dict)
     end_session_endpoint: bool = True
     error: Exception | None = None
     rotate_refresh_tokens: bool = True
@@ -90,6 +92,7 @@ class FakeOIDCProvider:
                 "authorization_endpoint": f"{self.issuer}/auth",
                 "token_endpoint": f"{self.issuer}/token",
                 "userinfo_endpoint": f"{self.issuer}/userinfo",
+                "introspection_endpoint": f"{self.issuer}/introspect",
             }
             if self.end_session_endpoint:
                 metadata["end_session_endpoint"] = f"{self.issuer}/logout"
@@ -98,6 +101,14 @@ class FakeOIDCProvider:
 
         if endpoint == "/token" and auth == (self.client_id, self.client_secret):
             return self._token(data)
+
+        if endpoint == "/introspect" and auth == (self.client_id, self.client_secret):
+            sub = self.access_tokens.get(data["token"])
+            if sub not in self.users:
+                return FakeResponse(200, {"active": False})
+
+            client_id = self.token_clients.get(data["token"], self.client_id)
+            return FakeResponse(200, {**self.users[sub], "active": True, "client_id": client_id})
 
         if endpoint == "/userinfo":
             sub = self.access_tokens.get((headers or {}).get("Authorization", "").removeprefix("Bearer "))

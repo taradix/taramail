@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import (
+    APIRouter,
     Cookie,
     Depends,
     FastAPI,
@@ -49,6 +50,14 @@ from taramail.alias import (
     AliasUpdate,
     AliasValidationError,
 )
+from taramail.api_token import (
+    ApiTokenAlreadyExistsError,
+    ApiTokenCreate,
+    ApiTokenCreated,
+    ApiTokenDetails,
+    ApiTokenNotFoundError,
+    ApiTokenValidationError,
+)
 from taramail.auth import (
     AuthContext,
     AuthDeniedError,
@@ -57,6 +66,7 @@ from taramail.auth import (
 )
 from taramail.db import db_transaction
 from taramail.deps import (
+    ApiTokenManagerDep,
     DbDep,
     MemcachedDep,
     OptionalSSOManagerDep,
@@ -64,6 +74,7 @@ from taramail.deps import (
     SogoCredsDep,
     SSOManagerDep,
     StoreDep,
+    require_admin,
 )
 from taramail.dkim import (
     DKIMAlreadyExistsError,
@@ -155,6 +166,7 @@ app = FastAPI(
     docs_url="/api/swagger",
     openapi_url="/api/openapi.json",
 )
+api_router = APIRouter(prefix="/api", dependencies=[Depends(require_admin)])
 
 env = Environment(
     loader=FileSystemLoader(Path(__file__).with_name("templates")),
@@ -238,24 +250,24 @@ def get_transport_manager(db: DbDep):
 TransportManagerDep = Annotated[TransportManager, Depends(get_transport_manager)]
 
 
-@app.get("/api/domains")
+@api_router.get("/domains")
 def get_domains(manager: DomainManagerDep) -> list[str]:
     return [d.domain for d in manager.get_domains()]
 
 
-@app.get("/api/domains/{domain}")
+@api_router.get("/domains/{domain}")
 def get_domain(domain: DomainStr, manager: DomainManagerDep) -> DomainDetails:
     return manager.get_domain_details(domain)
 
 
-@app.post("/api/domains")
+@api_router.post("/domains")
 def post_domain(create: DomainCreate, manager: DomainManagerDep) -> DomainDetails:
     with db_transaction(manager.db):
         domain = manager.create_domain(create)
     return manager.get_domain_details(domain.domain)
 
 
-@app.put("/api/domains/{domain}")
+@api_router.put("/domains/{domain}")
 def put_domain(domain: DomainStr, update: DomainUpdate, manager: DomainManagerDep) -> DomainDetails:
     with db_transaction(manager.db):
         domain = manager.update_domain(domain, update)
@@ -263,30 +275,30 @@ def put_domain(domain: DomainStr, update: DomainUpdate, manager: DomainManagerDe
     return manager.get_domain_details(domain.domain)
 
 
-@app.delete("/api/domains/{domain}")
+@api_router.delete("/domains/{domain}")
 def delete_domain(domain: DomainStr, manager: DomainManagerDep) -> None:
     with db_transaction(manager.db):
         manager.delete_domain(domain)
 
 
-@app.get("/api/mailboxes")
+@api_router.get("/mailboxes")
 def get_mailboxes(manager: MailboxManagerDep) -> list[str]:
     return [m.username for m in manager.get_mailboxes()]
 
 
-@app.get("/api/mailboxes/{username}")
+@api_router.get("/mailboxes/{username}")
 def get_mailbox(username: EmailStr, manager: MailboxManagerDep) -> MailboxDetails:
     return manager.get_mailbox_details(username)
 
 
-@app.post("/api/mailboxes")
+@api_router.post("/mailboxes")
 def post_mailbox(create: MailboxCreate, manager: MailboxManagerDep) -> MailboxDetails:
     with db_transaction(manager.db):
         mailbox = manager.create_mailbox(create)
     return manager.get_mailbox_details(mailbox.username)
 
 
-@app.put("/api/mailboxes/{username}")
+@api_router.put("/mailboxes/{username}")
 def put_mailbox(username: EmailStr, update: MailboxUpdate, manager: MailboxManagerDep) -> MailboxDetails:
     with db_transaction(manager.db):
         mailbox = manager.update_mailbox(username, update)
@@ -294,30 +306,30 @@ def put_mailbox(username: EmailStr, update: MailboxUpdate, manager: MailboxManag
     return manager.get_mailbox_details(mailbox.username)
 
 
-@app.delete("/api/mailboxes/{username}")
+@api_router.delete("/mailboxes/{username}")
 def delete_mailbox(username: EmailStr, manager: MailboxManagerDep) -> None:
     with db_transaction(manager.db):
         manager.delete_mailbox(username)
 
 
-@app.get("/api/aliases")
+@api_router.get("/aliases")
 def get_aliases(domain: DomainStr, manager: AliasManagerDep) -> list[str]:
     return [a.address for a in manager.get_aliases(domain)]
 
 
-@app.get("/api/aliases/{address}")
+@api_router.get("/aliases/{address}")
 def get_alias(address: AliasStr, manager: AliasManagerDep) -> AliasDetails:
     return manager.get_alias_details(address)
 
 
-@app.post("/api/aliases")
+@api_router.post("/aliases")
 def post_alias(create: AliasCreate, manager: AliasManagerDep) -> AliasDetails:
     with db_transaction(manager.db):
         alias = manager.create_alias(create)
     return manager.get_alias_details(alias.address)
 
 
-@app.put("/api/aliases/{address}")
+@api_router.put("/aliases/{address}")
 def put_alias(address: AliasStr, update: AliasUpdate, manager: AliasManagerDep) -> AliasDetails:
     with db_transaction(manager.db):
         alias = manager.update_alias(address, update)
@@ -325,55 +337,55 @@ def put_alias(address: AliasStr, update: AliasUpdate, manager: AliasManagerDep) 
     return manager.get_alias_details(alias.address)
 
 
-@app.delete("/api/aliases/{address}")
+@api_router.delete("/aliases/{address}")
 def delete_alias(address: AliasStr, manager: AliasManagerDep) -> None:
     with db_transaction(manager.db):
         manager.delete_alias(address)
 
 
-@app.get("/api/forwardinghosts")
+@api_router.get("/forwardinghosts")
 def get_forwarding_hosts(manager: ForwardingHostManagerDep) -> list[ForwardingHostDetails]:
     return manager.get_forwarding_hosts()
 
 
-@app.get("/api/forwardinghosts/{host:path}")
+@api_router.get("/forwardinghosts/{host:path}")
 def get_forwarding_host(host: str, manager: ForwardingHostManagerDep) -> ForwardingHostDetails:
     return manager.get_forwarding_host_details(host)
 
 
-@app.post("/api/forwardinghosts")
+@api_router.post("/forwardinghosts")
 def post_forwarding_host(create: ForwardingHostCreate, manager: ForwardingHostManagerDep) -> list[str]:
     return manager.add_forwarding_host(create)
 
 
-@app.put("/api/forwardinghosts/{host:path}")
+@api_router.put("/forwardinghosts/{host:path}")
 def put_forwarding_host(host: str, update: ForwardingHostUpdate, manager: ForwardingHostManagerDep) -> None:
     manager.update_forwarding_host(host, update)
 
 
-@app.delete("/api/forwardinghosts/{host:path}")
+@api_router.delete("/forwardinghosts/{host:path}")
 def delete_forwarding_host(host: str, manager: ForwardingHostManagerDep) -> None:
     manager.delete_forwarding_host(host)
 
 
-@app.get("/api/relayhosts")
+@api_router.get("/relayhosts")
 def get_relayhosts(manager: RelayHostManagerDep) -> list[int]:
     return [r.id for r in manager.get_relayhosts()]
 
 
-@app.get("/api/relayhosts/{relayhost_id}")
+@api_router.get("/relayhosts/{relayhost_id}")
 def get_relayhost(relayhost_id: int, manager: RelayHostManagerDep) -> RelayHostDetails:
     return manager.get_relayhost_details(relayhost_id)
 
 
-@app.post("/api/relayhosts")
+@api_router.post("/relayhosts")
 def post_relayhost(create: RelayHostCreate, manager: RelayHostManagerDep) -> RelayHostDetails:
     with db_transaction(manager.db):
         relayhost = manager.create_relayhost(create)
     return manager.get_relayhost_details(relayhost.id)
 
 
-@app.put("/api/relayhosts/{relayhost_id}")
+@api_router.put("/relayhosts/{relayhost_id}")
 def put_relayhost(relayhost_id: int, update: RelayHostUpdate, manager: RelayHostManagerDep) -> RelayHostDetails:
     with db_transaction(manager.db):
         manager.update_relayhost(relayhost_id, update)
@@ -381,30 +393,30 @@ def put_relayhost(relayhost_id: int, update: RelayHostUpdate, manager: RelayHost
     return manager.get_relayhost_details(relayhost_id)
 
 
-@app.delete("/api/relayhosts/{relayhost_id}")
+@api_router.delete("/relayhosts/{relayhost_id}")
 def delete_relayhost(relayhost_id: int, manager: RelayHostManagerDep) -> None:
     with db_transaction(manager.db):
         manager.delete_relayhost(relayhost_id)
 
 
-@app.get("/api/transports")
+@api_router.get("/transports")
 def get_transports(manager: TransportManagerDep) -> list[int]:
     return [t.id for t in manager.get_transports()]
 
 
-@app.get("/api/transports/{transport_id}")
+@api_router.get("/transports/{transport_id}")
 def get_transport(transport_id: int, manager: TransportManagerDep) -> TransportDetails:
     return manager.get_transport_details(transport_id)
 
 
-@app.post("/api/transports")
+@api_router.post("/transports")
 def post_transport(create: TransportCreate, manager: TransportManagerDep) -> TransportDetails:
     with db_transaction(manager.db):
         transport = manager.create_transport(create)
     return manager.get_transport_details(transport.id)
 
 
-@app.put("/api/transports/{transport_id}")
+@api_router.put("/transports/{transport_id}")
 def put_transport(transport_id: int, update: TransportUpdate, manager: TransportManagerDep) -> TransportDetails:
     with db_transaction(manager.db):
         manager.update_transport(transport_id, update)
@@ -412,67 +424,91 @@ def put_transport(transport_id: int, update: TransportUpdate, manager: Transport
     return manager.get_transport_details(transport_id)
 
 
-@app.delete("/api/transports/{transport_id}")
+@api_router.delete("/transports/{transport_id}")
 def delete_transport(transport_id: int, manager: TransportManagerDep) -> None:
     with db_transaction(manager.db):
         manager.delete_transport(transport_id)
 
 
-@app.get("/api/dkim")
+@api_router.get("/dkim")
 def get_dkim_keys(manager: DKIMManagerDep) -> dict[str, str]:
     return manager.get_keys()
 
 
-@app.get("/api/dkim/{domain}")
+@api_router.get("/dkim/{domain}")
 def get_dkim_details(domain: DomainStr, manager: DKIMManagerDep) -> DKIMDetails:
     return manager.get_details(domain)
 
 
-@app.post("/api/dkim")
+@api_router.post("/dkim")
 def post_dkim(create: DKIMCreate, manager: DKIMManagerDep) -> DKIMDetails:
     manager.create_key(create)
     return manager.get_details(create.domain)
 
 
-@app.post("/api/dkim/duplicate")
+@api_router.post("/dkim/duplicate")
 def post_dkim_duplicate(duplicate: DKIMDuplicate, manager: DKIMManagerDep) -> DKIMDetails:
     manager.duplicate_key(duplicate)
     return manager.get_details(duplicate.to_domain)
 
 
-@app.delete("/api/dkim/{domain}")
+@api_router.delete("/dkim/{domain}")
 def delete_dkim(domain: DomainStr, manager: DKIMManagerDep) -> None:
     manager.delete_key(domain)
 
 
-@app.get("/api/password_policy")
+@api_router.get("/password_policy")
 def get_password_policy(manager: PasswordPolicyManagerDep) -> PasswordPolicy:
     return manager.get_policy()
 
 
-@app.put("/api/password_policy")
+@api_router.put("/password_policy")
 def put_password_policy(policy_update: PasswordPolicyUpdate, manager: PasswordPolicyManagerDep) -> PasswordPolicy:
     return manager.update_policy(policy_update)
 
 
-@app.delete("/api/password_policy")
+@api_router.delete("/password_policy")
 def delete_password_policy(manager: PasswordPolicyManagerDep) -> None:
     manager.reset_policy()
 
 
-@app.get("/api/rspamd/maps")
+@api_router.get("/rspamd/maps")
 def get_rspamd_maps(maps: RspamdMapsDep) -> list[str]:
     return maps.get_maps()
 
 
-@app.get("/api/rspamd/maps/{map_name}")
+@api_router.get("/rspamd/maps/{map_name}")
 def get_rspamd_map(map_name: str, maps: RspamdMapsDep) -> RspamdMapDetails:
     return maps.get_map_details(map_name)
 
 
-@app.put("/api/rspamd/maps/{map_name}")
+@api_router.put("/rspamd/maps/{map_name}")
 def put_rspamd_map(map_name: str, update: RspamdMapUpdate, maps: RspamdMapsDep) -> RspamdMapDetails:
     return maps.update_map(map_name, update)
+
+
+@api_router.get("/tokens")
+def get_tokens(manager: ApiTokenManagerDep) -> list[ApiTokenDetails]:
+    return manager.get_tokens()
+
+
+@api_router.post("/tokens")
+def post_token(create: ApiTokenCreate, manager: ApiTokenManagerDep) -> ApiTokenCreated:
+    """Create a token, shown only in this response."""
+    with db_transaction(manager.db):
+        model, token = manager.create_token(create)
+        details = ApiTokenDetails.model_validate(model)
+
+    return ApiTokenCreated(**details.model_dump(), token=token)
+
+
+@api_router.delete("/tokens/{token_id}")
+def delete_token(token_id: int, manager: ApiTokenManagerDep) -> None:
+    with db_transaction(manager.db):
+        manager.delete_token(token_id)
+
+
+app.include_router(api_router)
 
 
 @app.api_route("/rspamd/settings", methods=["GET", "HEAD"], include_in_schema=False)
@@ -620,6 +656,9 @@ error_handlers = {
     AliasAlreadyExistsError: 409,
     AliasNotFoundError: 404,
     AliasValidationError: 400,
+    ApiTokenAlreadyExistsError: 409,
+    ApiTokenNotFoundError: 404,
+    ApiTokenValidationError: 400,
     DKIMAlreadyExistsError: 409,
     DKIMNotFoundError: 404,
     DomainAlreadyExistsError: 409,
@@ -677,6 +716,6 @@ def metrics():
 app.mount("/docs", StaticFiles(directory="./build/html", html=True, check_dir=False))
 
 # Simplify operation IDs to use route names.
-for route in app.routes:
+for route in [*app.routes, *api_router.routes]:
     if isinstance(route, APIRoute):
         route.operation_id = route.name

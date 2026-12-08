@@ -7,6 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from taramail.api import app as _api_app
+from taramail.api_token import (
+    ApiTokenCreate,
+    ApiTokenManager,
+)
 from taramail.deps import (
     get_db,
     get_memcached,
@@ -43,9 +47,13 @@ def api_app(db_session, oidc_client, memcached_store, redis_queue, redis_store, 
         "DBNAME": url.database,
         "SERVER_HOSTNAME": "mail.test.local",
         "OIDC_ALLOWED_GROUPS": "mail,mail-admin",
+        "OIDC_API_CLIENT_ID": "taramail-cli",
+        "OIDC_ADMIN_GROUP": "mail-admin",
     }
 
-    with patch.dict(os.environ, env), TestClient(_api_app, base_url="https://testserver") as client:
+    _, token = ApiTokenManager(db_session).create_token(ApiTokenCreate(name="test"))
+    headers = {"Authorization": f"Bearer {token}"}
+    with patch.dict(os.environ, env), TestClient(_api_app, base_url="https://testserver", headers=headers) as client:
         yield client
 
 

@@ -36,6 +36,10 @@ services:
       - OIDC_SCOPES=${OIDC_SCOPES:-}
       - OIDC_GROUPS_CLAIM=${OIDC_GROUPS_CLAIM:-}
       - OIDC_ALLOWED_GROUPS=${OIDC_ALLOWED_GROUPS:-}
+      - OIDC_API_CLIENT_ID=${OIDC_API_CLIENT_ID:-}
+      - OIDC_ADMIN_GROUP=${OIDC_ADMIN_GROUP:-}
+      # For `docker compose exec api taramail ...`, which needs no token from loopback.
+      - TARAMAIL_API_URL=http://localhost/
     networks:
       default:
         aliases:

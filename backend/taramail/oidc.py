@@ -56,6 +56,15 @@ class OIDCClient:
         claims = self._request("GET", metadata["userinfo_endpoint"], headers={"Authorization": f"Bearer {access_token}"})
         return {**claims, "iss": metadata["issuer"]}
 
+    def introspect(self, token: str) -> dict:
+        """Return the claims of a token, with active false when the provider doesn't accept it."""
+        return self._request(
+            "POST",
+            self.metadata()["introspection_endpoint"],
+            data={"token": token},
+            auth=(self.client_id, self.client_secret),
+        )
+
     def logout_url(self, post_logout_redirect_uri: str, id_token: str | None) -> str | None:
         """Return the URL that ends the session at the provider, if it has one."""
         endpoint = self.metadata().get("end_session_endpoint")
