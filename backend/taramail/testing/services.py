@@ -1,10 +1,15 @@
 """Service fixtures."""
 
+import json
 import os
 from functools import partial
+from subprocess import CalledProcessError
+from uuid import uuid4
 
 import pytest
 from pytest_xdocker.compose import ComposeServer, PullPolicy
+from pytest_xdocker.docker import docker
+from pytest_xdocker.retry import retry
 
 from taramail.http import HTTPSession
 
@@ -31,7 +36,6 @@ def env_vars():
         "OIDC_DISCOVERY_URL": "http://id.test.local/.well-known/openid-configuration",
         "OIDC_CLIENT_ID": "mail",
         "OIDC_CLIENT_SECRET": "test",
-        "API_TOKEN": "test",
     }
 
 
@@ -72,10 +76,12 @@ def api_service(compose_server):
 
 
 @pytest.fixture(scope="session")
-def api_session(api_service, env_vars):
-    """API HTTP session to the service fixture."""
+def api_session(api_service):
+    """API HTTP session to the service fixture, with a token from the CLI inside the container."""
+    post_token = docker.exec_(api_service.name).with_command("taramail", "post_token", f"test-{uuid4()}")
+    token = json.loads(retry(post_token.execute).catching(CalledProcessError))["token"]
     session = HTTPSession(f"http://{api_service.ip}/")
-    session.headers["Authorization"] = f"Bearer {env_vars['API_TOKEN']}"
+    session.headers["Authorization"] = f"Bearer {token}"
     return session
 
 

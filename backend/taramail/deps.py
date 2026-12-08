@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import (
     Depends,
     HTTPException,
+    Request,
 )
 from fastapi.security import (
     HTTPAuthorizationCredentials,
@@ -20,9 +21,12 @@ from taramail.admin import (
     AdminAuth,
     AdminAuthError,
     AdminDeniedError,
+    ApiTokenManager,
+    is_loopback,
 )
 from taramail.db import (
     DBSession,
+    db_transaction,
     get_db_session,
 )
 from taramail.oidc import (
@@ -44,10 +48,15 @@ async def get_db():
 
 DbDep = Annotated[DBSession, Depends(get_db)]
 
-get_queue = RedisQueue.from_env
+# Functions without parameters: FastAPI would make from_env's env a query parameter.
+def get_queue():
+    return RedisQueue.from_env()
+
 QueueDep = Annotated[Queue, Depends(get_queue)]
 
-get_store = RedisStore.from_env
+def get_store():
+    return RedisStore.from_env()
+
 StoreDep = Annotated[Store, Depends(get_store)]
 
 get_memcached = partial(MemcachedStore.from_host, "memcached")
@@ -94,9 +103,15 @@ def get_sso_manager(sso: OptionalSSOManagerDep):
 SSOManagerDep = Annotated[SSOManager, Depends(get_sso_manager)]
 
 
-def get_admin_auth(oidc: OIDCClientDep):
+def get_api_token_manager(db: DbDep):
+    return ApiTokenManager(db)
+
+ApiTokenManagerDep = Annotated[ApiTokenManager, Depends(get_api_token_manager)]
+
+
+def get_admin_auth(tokens: ApiTokenManagerDep, oidc: OIDCClientDep):
     return AdminAuth(
-        api_token=os.environ.get("API_TOKEN") or None,
+        tokens=tokens,
         oidc=oidc,
         client_id=os.environ.get("OIDC_API_CLIENT_ID") or None,
         admin_group=os.environ.get("OIDC_ADMIN_GROUP") or None,
@@ -109,16 +124,24 @@ bearer = HTTPBearer(auto_error=False)
 
 
 def require_admin(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     auth: AdminAuthDep,
 ) -> str:
     """Return the name of the admin making the request, or answer 401, 403 or 503."""
+    # The TCP peer, never X-Real-IP or X-Forwarded-For: only a client inside the
+    # API container, like `docker compose exec api taramail`, connects from loopback.
+    # Uvicorn only trusts X-Forwarded-For from loopback, so it can't fake this.
+    if request.client and is_loopback(request.client.host):
+        return "localhost"
+
     try:
-        return auth.authenticate(credentials and credentials.credentials)
+        with db_transaction(auth.tokens.db):
+            return auth.authenticate(credentials and credentials.credentials, request.method)
     except AdminAuthError as e:
         raise HTTPException(401, str(e), headers={"WWW-Authenticate": "Bearer"}) from None
-    except AdminDeniedError:
-        raise HTTPException(403, "Not an admin") from None
+    except AdminDeniedError as e:
+        raise HTTPException(403, str(e)) from None
     except OIDCError as e:
         logging.getLogger("uvicorn").warning("API: OIDC provider unavailable: %s", e)
         raise HTTPException(503, "The sign-in provider is unavailable, try again later") from None

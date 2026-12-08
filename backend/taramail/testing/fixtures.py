@@ -6,6 +6,10 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
+from taramail.admin import (
+    ApiTokenCreate,
+    ApiTokenManager,
+)
 from taramail.api import app as _api_app
 from taramail.deps import (
     get_db,
@@ -43,12 +47,12 @@ def api_app(db_session, oidc_client, memcached_store, redis_queue, redis_store, 
         "DBNAME": url.database,
         "SERVER_HOSTNAME": "mail.test.local",
         "OIDC_ALLOWED_GROUPS": "mail,mail-admin",
-        "API_TOKEN": "test-token",
         "OIDC_API_CLIENT_ID": "taramail-cli",
         "OIDC_ADMIN_GROUP": "mail-admin",
     }
 
-    headers = {"Authorization": "Bearer test-token"}
+    _, token = ApiTokenManager(db_session).create_token(ApiTokenCreate(name="test"))
+    headers = {"Authorization": f"Bearer {token}"}
     with patch.dict(os.environ, env), TestClient(_api_app, base_url="https://testserver", headers=headers) as client:
         yield client
 

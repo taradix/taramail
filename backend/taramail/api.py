@@ -41,6 +41,14 @@ from prometheus_client import (
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import EmailStr
 
+from taramail.admin import (
+    ApiTokenAlreadyExistsError,
+    ApiTokenCreate,
+    ApiTokenCreated,
+    ApiTokenDetails,
+    ApiTokenNotFoundError,
+    ApiTokenValidationError,
+)
 from taramail.alias import (
     AliasAlreadyExistsError,
     AliasCreate,
@@ -58,6 +66,7 @@ from taramail.auth import (
 )
 from taramail.db import db_transaction
 from taramail.deps import (
+    ApiTokenManagerDep,
     DbDep,
     MemcachedDep,
     OptionalSSOManagerDep,
@@ -478,6 +487,27 @@ def put_rspamd_map(map_name: str, update: RspamdMapUpdate, maps: RspamdMapsDep) 
     return maps.update_map(map_name, update)
 
 
+@router.get("/tokens")
+def get_tokens(manager: ApiTokenManagerDep) -> list[ApiTokenDetails]:
+    return manager.get_tokens()
+
+
+@router.post("/tokens")
+def post_token(create: ApiTokenCreate, manager: ApiTokenManagerDep) -> ApiTokenCreated:
+    """Create a token, shown only in this response."""
+    with db_transaction(manager.db):
+        model, token = manager.create_token(create)
+        details = ApiTokenDetails.model_validate(model)
+
+    return ApiTokenCreated(**details.model_dump(), token=token)
+
+
+@router.delete("/tokens/{token_id}")
+def delete_token(token_id: int, manager: ApiTokenManagerDep) -> None:
+    with db_transaction(manager.db):
+        manager.delete_token(token_id)
+
+
 app.include_router(router)
 
 
@@ -626,6 +656,9 @@ error_handlers = {
     AliasAlreadyExistsError: 409,
     AliasNotFoundError: 404,
     AliasValidationError: 400,
+    ApiTokenAlreadyExistsError: 409,
+    ApiTokenNotFoundError: 404,
+    ApiTokenValidationError: 400,
     DKIMAlreadyExistsError: 409,
     DKIMNotFoundError: 404,
     DomainAlreadyExistsError: 409,

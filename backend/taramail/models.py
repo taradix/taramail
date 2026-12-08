@@ -33,6 +33,9 @@ from taramail.units import gibi
 # Mail to user+tag@domain is filed into a subfolder, gets the tag in its subject, or neither.
 TaggedMailHandler = Literal["subfolder", "subject", "none"]
 
+# Read-only API tokens may only read, read-write tokens may also write.
+ApiTokenAccess = Literal["ro", "rw"]
+
 
 class ReprMixin:
 
@@ -102,6 +105,25 @@ class AliasDomainModel(TimestampMixin, SQLModel):
     __table_args__ = (
         Index("alias_domain_active_key", active),
         Index("alias_domain_target_domain_key", target_domain),
+    )
+
+
+class ApiTokenModel(SQLModel):
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    access: Mapped[str] = mapped_column(Enum(*get_args(ApiTokenAccess)), server_default="rw")
+    created: Mapped[dt] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.current_timestamp(),
+    )
+    last_used: Mapped[dt | None] = mapped_column(DateTime(timezone=True))
+
+    __tablename__ = "api_token"
+    __table_args__ = (
+        Index("api_token_name_key", name, unique=True),
+        Index("api_token_token_hash_key", token_hash, unique=True),
     )
 
 

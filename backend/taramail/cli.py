@@ -63,7 +63,7 @@ def make_args_parser():
     epilog = dedent(f"""\
     environments:
       TARAMAIL_API_URL     URL of the API (default: {DEFAULT_API_URL})
-      TARAMAIL_API_TOKEN   API_TOKEN of the server
+      TARAMAIL_API_TOKEN   token from post_token, not needed inside the api container
     """)
     args_parser = ArgumentParser(
         epilog=epilog,
