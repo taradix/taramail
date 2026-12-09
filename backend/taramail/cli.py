@@ -109,9 +109,8 @@ class OAuthDeviceAuth(AuthBase):
     def save(self, tokens: dict) -> None:
         """Write the tokens readable only by the user: they are as good as a password."""
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(self.cache_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            json.dump(tokens, f)
+        self.cache_path.touch(mode=0o600)
+        self.cache_path.write_text(json.dumps(tokens))
 
 
 def get_arg_type(arg, default=str):
