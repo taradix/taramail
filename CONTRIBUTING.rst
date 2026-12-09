@@ -40,9 +40,6 @@ Include the following in your patch:
     fails without your patch.
 -   Update any relevant docs pages and docstrings. Docs pages and
     docstrings should be wrapped at 72 characters.
--   Add an entry in ``CHANGES.rst``. Use the same style as other
-    entries. Also include ``.. versionchanged::`` inline changelogs in
-    relevant docstrings.
 
 .. _Black: https://black.readthedocs.io
 .. _pre-commit: https://pre-commit.com
