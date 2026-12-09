@@ -5,22 +5,29 @@ from urllib.parse import urlencode
 import requests
 from attrs import define, field
 
+DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+
 
 class OIDCError(Exception):
-    """Raised when the provider refuses a request."""
+    """Raised when the provider refuses a request, with its OAuth error code if any."""
+
+    def __init__(self, message: str, error: str | None = None):
+        super().__init__(message)
+        self.error = error
 
 
 @define(frozen=True)
 class OIDCClient:
-    """Client of the authorization code flow.
+    """Client of the authorization code and device authorization flows.
 
     Claims come from the userinfo endpoint, which the API reaches directly,
-    so no token signature needs checking.
+    so no token signature needs checking. Without `client_secret`, the
+    client is public, like a command line, and sends only its `client_id`.
     """
 
     discovery_url: str
     client_id: str
-    client_secret: str
+    client_secret: str | None = None
     scopes: str = "openid email profile"
     session: requests.Session = field(factory=requests.Session)
 
@@ -50,6 +57,18 @@ class OIDCClient:
     def refresh(self, refresh_token: str) -> dict:
         return self._token({"grant_type": "refresh_token", "refresh_token": refresh_token})
 
+    def device_authorization(self) -> dict:
+        """Start a device login, returning its device_code and the URL where the user approves it."""
+        return self._request(
+            "POST",
+            self.metadata()["device_authorization_endpoint"],
+            **self._client_auth({"scope": self.scopes}),
+        )
+
+    def device_token(self, device_code: str) -> dict:
+        """Return the tokens of an approved device login, or raise OIDCError with its error, like authorization_pending."""
+        return self._token({"grant_type": DEVICE_CODE_GRANT, "device_code": device_code})
+
     def userinfo(self, access_token: str) -> dict:
         """Return the claims of the account, with the issuer of the provider."""
         metadata = self.metadata()
@@ -61,8 +80,7 @@ class OIDCClient:
         return self._request(
             "POST",
             self.metadata()["introspection_endpoint"],
-            data={"token": token},
-            auth=(self.client_id, self.client_secret),
+            **self._client_auth({"token": token}),
         )
 
     def logout_url(self, post_logout_redirect_uri: str, id_token: str | None) -> str | None:
@@ -78,7 +96,13 @@ class OIDCClient:
         return f"{endpoint}?{urlencode(query)}"
 
     def _token(self, data: dict) -> dict:
-        return self._request("POST", self.metadata()["token_endpoint"], data=data, auth=(self.client_id, self.client_secret))
+        return self._request("POST", self.metadata()["token_endpoint"], **self._client_auth(data))
+
+    def _client_auth(self, data: dict) -> dict:
+        if self.client_secret is None:
+            return {"data": {**data, "client_id": self.client_id}}
+
+        return {"data": data, "auth": (self.client_id, self.client_secret)}
 
     def _request(self, method: str, url: str, **kwargs) -> dict:
         try:
@@ -86,4 +110,11 @@ class OIDCClient:
             response.raise_for_status()
             return response.json()
         except (requests.RequestException, ValueError) as e:
-            raise OIDCError(f"{method} {url} failed: {e}") from e
+            raise OIDCError(f"{method} {url} failed: {e}", _error_code(e)) from e
+
+
+def _error_code(e: Exception) -> str | None:
+    try:
+        return e.response.json().get("error")
+    except (AttributeError, ValueError):
+        return None

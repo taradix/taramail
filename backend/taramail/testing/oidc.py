@@ -11,7 +11,7 @@ import pytest
 import requests
 from attrs import define, field
 
-from taramail.oidc import OIDCClient
+from taramail.oidc import DEVICE_CODE_GRANT, OIDCClient
 
 
 @define
@@ -42,12 +42,16 @@ class FakeOIDCProvider:
     `rotate_refresh_tokens`, a refresh keeps its refresh token and returns
     none. `on_refresh` runs during a refresh, like a request arriving
     meanwhile. `token_clients` holds the client of each access token, the
-    provider's client by default.
+    provider's client by default. `device_codes` holds the account that
+    approved each device login, None while pending: logins of
+    `public_client_id` need no secret.
     """
 
     issuer: str = "https://id.test.local/realms/taram"
     client_id: str = "mail"
     client_secret: str = "secret"  # noqa: S105
+    public_client_id: str = "taramail-cli"
+    device_codes: dict = field(factory=dict)
     users: dict = field(factory=dict)
     codes: dict = field(factory=dict)
     access_tokens: dict = field(factory=dict)
@@ -77,6 +81,10 @@ class FakeOIDCProvider:
         self.codes[code] = (sub, query["code_challenge"][0], query["redirect_uri"][0])
         return code
 
+    def approve(self, sub, device_code):
+        """Approve the device login of `device_code` as the account."""
+        self.device_codes[device_code] = sub
+
     def end_sessions(self):
         """End the sessions of every account, like a logout at the provider."""
         self.refresh_tokens.clear()
@@ -93,14 +101,27 @@ class FakeOIDCProvider:
                 "token_endpoint": f"{self.issuer}/token",
                 "userinfo_endpoint": f"{self.issuer}/userinfo",
                 "introspection_endpoint": f"{self.issuer}/introspect",
+                "device_authorization_endpoint": f"{self.issuer}/device",
             }
             if self.end_session_endpoint:
                 metadata["end_session_endpoint"] = f"{self.issuer}/logout"
 
             return FakeResponse(200, metadata)
 
-        if endpoint == "/token" and auth == (self.client_id, self.client_secret):
-            return self._token(data)
+        client_id = self._client_id(data, auth)
+        if endpoint == "/token" and client_id:
+            return self._token(data, client_id)
+
+        if endpoint == "/device" and client_id:
+            device_code = token_urlsafe(16)
+            self.device_codes[device_code] = None
+            return FakeResponse(200, {
+                "device_code": device_code,
+                "user_code": "ABCD-EFGH",
+                "verification_uri": f"{self.issuer}/device",
+                "verification_uri_complete": f"{self.issuer}/device?user_code=ABCD-EFGH",
+                "interval": 5,
+            })
 
         if endpoint == "/introspect" and auth == (self.client_id, self.client_secret):
             sub = self.access_tokens.get(data["token"])
@@ -117,7 +138,28 @@ class FakeOIDCProvider:
 
         return FakeResponse(401)
 
-    def _token(self, data):
+    def _client_id(self, data, auth):
+        if auth == (self.client_id, self.client_secret):
+            return self.client_id
+
+        if auth is None and (data or {}).get("client_id") == self.public_client_id:
+            return self.public_client_id
+
+        return None
+
+    def _device_token(self, device_code, client_id):
+        if device_code not in self.device_codes:
+            return FakeResponse(400, {"error": "expired_token"})
+
+        if self.device_codes[device_code] is None:
+            return FakeResponse(400, {"error": "authorization_pending"})
+
+        return self._issue(self.device_codes.pop(device_code), client_id, self.issue_refresh_tokens)
+
+    def _token(self, data, client_id):
+        if data["grant_type"] == DEVICE_CODE_GRANT:
+            return self._device_token(data["device_code"], client_id)
+
         if data["grant_type"] == "authorization_code":
             sub, challenge, redirect_uri = self.codes.pop(data["code"], (None, None, None))
             verifier_challenge = urlsafe_b64encode(sha256(data["code_verifier"].encode()).digest()).rstrip(b"=").decode()
@@ -137,8 +179,12 @@ class FakeOIDCProvider:
 
             new_refresh_token = self.rotate_refresh_tokens
 
+        return self._issue(sub, client_id, new_refresh_token)
+
+    def _issue(self, sub, client_id, new_refresh_token):
         access_token = token_urlsafe(16)
         self.access_tokens[access_token] = sub
+        self.token_clients[access_token] = client_id
         tokens = {"access_token": access_token, "id_token": f"id-{sub}"}
         if new_refresh_token:
             tokens["refresh_token"] = token_urlsafe(16)

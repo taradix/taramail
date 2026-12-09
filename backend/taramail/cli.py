@@ -3,22 +3,115 @@
 import json
 import os
 import sys
+import time
 from argparse import (
     ArgumentParser,
     FileType,
     RawDescriptionHelpFormatter,
 )
 from collections import defaultdict
+from collections.abc import Callable
+from pathlib import Path
 from textwrap import dedent
+from typing import TextIO
 
 import urllib3
+from attrs import define, field
 from lookuper import lookup
 from more_itertools import bucket, only
+from requests.auth import AuthBase
 from requests.exceptions import RequestException
 
 from taramail.http import HTTPSession
+from taramail.oidc import OIDCClient, OIDCError
 
 DEFAULT_API_URL = "https://mail.taram.ca/"
+DEFAULT_OIDC_DISCOVERY_URL = "https://id.taram.ca/auth/realms/taram/.well-known/openid-configuration"
+DEFAULT_OIDC_CLIENT_ID = "taramail-cli"
+
+
+def get_token_cache_path() -> Path:
+    """Path of the cached OAuth tokens, under the XDG cache directory."""
+    cache_home = os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache"
+    return Path(cache_home) / "taramail" / "token.json"
+
+
+@define
+class OAuthDeviceAuth(AuthBase):
+    """Send the cached OAuth access token, and log in with the device flow on a 401.
+
+    Without a cached token, a request goes without one, so a client on the
+    API's loopback never logs in. On a 401, the refresh token gets a new
+    access token, or else the user approves a device login in a browser;
+    then the request is sent again, once.
+    """
+
+    oidc: OIDCClient
+    cache_path: Path
+    sleep: Callable[[float], None] = time.sleep
+    output: TextIO = field(factory=lambda: sys.stderr)
+
+    def __call__(self, r):
+        if access_token := self.load().get("access_token"):
+            r.headers["Authorization"] = f"Bearer {access_token}"
+
+        r.register_hook("response", self.handle_401)
+        return r
+
+    def handle_401(self, r, **kwargs):
+        # The request sent again goes through the adapter, not the session, so this hook doesn't run for it.
+        if r.status_code != 401:
+            return r
+
+        tokens = self.refresh() or self.login()
+        self.save(tokens)
+
+        r.content  # noqa: B018 - read the body to release the connection.
+        r.close()
+        prepared = r.request.copy()
+        prepared.headers["Authorization"] = f"Bearer {tokens['access_token']}"
+        retry = r.connection.send(prepared, **kwargs)
+        retry.history.append(r)
+        retry.request = prepared
+        return retry
+
+    def refresh(self) -> dict | None:
+        cached = self.load()
+        if refresh_token := cached.get("refresh_token"):
+            try:
+                return {**cached, **self.oidc.refresh(refresh_token)}
+            except OIDCError:
+                pass
+
+        return None
+
+    def login(self) -> dict:
+        device = self.oidc.device_authorization()
+        url = device.get("verification_uri_complete") or device["verification_uri"]
+        print(f"To log in, visit {url} and check the code {device['user_code']}", file=self.output)
+        interval = device.get("interval", 5)
+        while True:
+            self.sleep(interval)
+            try:
+                return self.oidc.device_token(device["device_code"])
+            except OIDCError as e:
+                if e.error == "slow_down":
+                    interval += 5
+                elif e.error != "authorization_pending":
+                    raise
+
+    def load(self) -> dict:
+        try:
+            return json.loads(self.cache_path.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def save(self, tokens: dict) -> None:
+        """Write the tokens readable only by the user: they are as good as a password."""
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(self.cache_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(tokens, f)
 
 
 def get_arg_type(arg, default=str):
@@ -62,8 +155,15 @@ def call_api(session, method, path, args, keys):
 def make_args_parser():
     epilog = dedent(f"""\
     environments:
-      TARAMAIL_API_URL     URL of the API (default: {DEFAULT_API_URL})
-      TARAMAIL_API_TOKEN   token from post_token, not needed inside the api container
+      TARAMAIL_API_URL             URL of the API (default: {DEFAULT_API_URL})
+      TARAMAIL_API_TOKEN           token from post_token, instead of logging in
+      TARAMAIL_OIDC_DISCOVERY_URL  discovery URL of the provider to log in
+                                   (default: {DEFAULT_OIDC_DISCOVERY_URL})
+      TARAMAIL_OIDC_CLIENT_ID      client to log in as (default: {DEFAULT_OIDC_CLIENT_ID})
+
+    Without a token, the first request that needs one logs in with a browser,
+    and the tokens are cached in {get_token_cache_path()}. Inside the api
+    container, no login is needed.
     """)
     args_parser = ArgumentParser(
         epilog=epilog,
@@ -183,9 +283,16 @@ def main(argv=None):
     session = HTTPSession(api_url)
     if api_token := os.getenv("TARAMAIL_API_TOKEN"):
         session.headers["Authorization"] = f"Bearer {api_token}"
+    else:
+        oidc = OIDCClient(
+            discovery_url=os.getenv("TARAMAIL_OIDC_DISCOVERY_URL", DEFAULT_OIDC_DISCOVERY_URL),
+            client_id=os.getenv("TARAMAIL_OIDC_CLIENT_ID", DEFAULT_OIDC_CLIENT_ID),
+        )
+        session.auth = OAuthDeviceAuth(oidc, get_token_cache_path())
+
     try:
         schema = get_openapi_schema(session)
-    except RequestException as e:
+    except (RequestException, OIDCError) as e:
         parser.error(e)
 
     parser = add_command_args(parser, schema)
@@ -195,6 +302,8 @@ def main(argv=None):
     except AttributeError:
         parser.print_usage()
         sys.exit(2)
+    except OIDCError as e:
+        parser.error(e)
     except RequestException as e:
         message = e.response.json()
         parser.error(message.get('detail') or message['error'])
