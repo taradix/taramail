@@ -41,6 +41,7 @@ from prometheus_client import (
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import EmailStr
 
+from taramail.admin import READ_METHODS
 from taramail.alias import (
     AliasAlreadyExistsError,
     AliasCreate,
@@ -58,7 +59,8 @@ from taramail.api_token import (
     ApiTokenNotFoundError,
     ApiTokenValidationError,
 )
-from taramail.audit import log_api_writes
+from taramail.audit import audit_line
+from taramail.audit import logger as audit_logger
 from taramail.auth import (
     AuthContext,
     AuthDeniedError,
@@ -694,7 +696,22 @@ for exc_type, status in error_handlers.items():
     app.exception_handler(exc_type)(create_error_handler(exc_type, status))
 
 
-app.middleware("http")(log_api_writes)
+@app.middleware("http")
+async def log_api_writes(request: Request, call_next):
+    """Log who made each write to the API, with its parameters and status."""
+    if not request.url.path.startswith("/api/") or request.method in READ_METHODS:
+        return await call_next(request)
+
+    body = await request.body()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        # "-" when no admin was authenticated, like a request refused with 401 or 403.
+        admin = getattr(request.state, "admin", "-")
+        audit_logger.info(audit_line(admin, request.method, request.url.path, status_code, body))
 
 
 @app.exception_handler(Exception)
