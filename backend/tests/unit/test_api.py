@@ -896,3 +896,16 @@ def test_api_audit_loopback(api_app, caplog):
         client.delete("/api/tokens/0")
 
     assert audit_lines(caplog) == ["localhost DELETE /api/tokens/0 404"]
+
+
+def test_api_query_parameters(api_app):
+    """Only parameters of the routes should be query parameters, never the arguments of a dependency."""
+    schema = api_app.get("/api/openapi.json").json()
+    names = {
+        parameter["name"]
+        for operations in schema["paths"].values()
+        for operation in operations.values()
+        for parameter in operation.get("parameters", [])
+        if parameter["in"] == "query"
+    }
+    assert names == {"domain"}

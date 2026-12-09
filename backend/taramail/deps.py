@@ -2,7 +2,6 @@
 
 import logging
 import os
-from functools import partial
 from typing import Annotated
 
 from fastapi import (
@@ -49,7 +48,6 @@ async def get_db():
 
 DbDep = Annotated[DBSession, Depends(get_db)]
 
-# Functions without parameters: FastAPI would make from_env's env a query parameter.
 def get_queue():
     return RedisQueue.from_env()
 
@@ -60,7 +58,9 @@ def get_store():
 
 StoreDep = Annotated[Store, Depends(get_store)]
 
-get_memcached = partial(MemcachedStore.from_host, "memcached")
+def get_memcached():
+    return MemcachedStore.from_host("memcached")
+
 MemcachedDep = Annotated[Store, Depends(get_memcached)]
 
 
