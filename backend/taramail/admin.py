@@ -70,11 +70,12 @@ class AdminAuth:
         if claims.get("active") is not True or claims.get("client_id") != self.client_id:
             raise AdminAuthError("Invalid token")
 
+        name = claims.get("preferred_username") or claims.get("sub")
         groups = claims.get(self.groups_claim) or []
         if isinstance(groups, str):
             groups = [groups]
 
         if self.admin_group is None or self.admin_group not in groups:
-            raise AdminDeniedError(f"{claims.get('sub')} is not in the admin group")
+            raise AdminDeniedError(f"{name} is not in the admin group")
 
-        return claims.get("preferred_username") or claims["sub"]
+        return name

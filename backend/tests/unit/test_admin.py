@@ -87,6 +87,13 @@ def test_admin_auth_check_claims_not_admin(auth, groups):
         auth.check_claims({"sub": "alice", "active": True, "client_id": "taramail-cli", "groups": groups})
 
 
+def test_admin_auth_check_claims_not_admin_names_account(auth):
+    """The denial should name the account by its username, not its sub."""
+    claims = {"sub": "be465a2d", "preferred_username": "alice@example.com", "active": True, "client_id": "taramail-cli"}
+    with pytest.raises(AdminDeniedError, match=r"alice@example\.com is not in the admin group"):
+        auth.check_claims(claims)
+
+
 def test_admin_auth_check_claims_without_admin_group(tokens):
     """Without an admin group, no account should be an admin."""
     auth = AdminAuth(tokens=tokens, client_id="taramail-cli")
