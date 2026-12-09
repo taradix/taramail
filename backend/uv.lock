@@ -1367,11 +1367,11 @@ wheels = [
 
 [[package]]
 name = "taralog"
-version = "0.1.0"
+version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ec/bc/0294d3bc8892b1f449f95f3a431a6382055f46562a0876e16ef85021b3dd/taralog-0.1.0.tar.gz", hash = "sha256:a68e6d3177afbf8666bb9a0cafebb2ffbafcffef18064687357d9cb781b006e8", size = 60095, upload-time = "2026-11-21T14:25:22.396Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ba/ae/8ee9bb343bc508d7b33f1edbf20e0898eaabec97eb4b26e7b704b199301f/taralog-1.0.0.tar.gz", hash = "sha256:ffa40e7b4358bc52832ffcdf737e2ec25b4831fc813916a319d3813fd2149ed5", size = 60938, upload-time = "2026-12-09T16:35:42.26Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/82/fe/55f3d6bd5f0f89799a84608247831ee93986d59658af0b303beae476d982/taralog-0.1.0-py3-none-any.whl", hash = "sha256:a96ab169e40d84b52913dd8f4ab7ee93a790ae140ce8f31e45a205aefc6f387e", size = 6093, upload-time = "2026-11-21T14:25:21.148Z" },
+    { url = "https://files.pythonhosted.org/packages/43/dc/7b1a9b91f029dab9ba9142b9b35780979c944d1cc5303ddacde2d8eb3deb/taralog-1.0.0-py3-none-any.whl", hash = "sha256:e3e1850139a8e62e23492e2977886d7ed8c42c23943fba1940f6295bf3707432", size = 6531, upload-time = "2026-12-09T16:35:41.468Z" },
 ]
 
 [[package]]
@@ -1465,7 +1465,7 @@ requires-dist = [
     { name = "sphinxcontrib-log-cabinet", marker = "extra == 'docs'", specifier = ">=1.0.1,<2.0.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.37,<3.0.0" },
     { name = "sqlalchemy-utils", specifier = ">=0.41.2,<1.0.0" },
-    { name = "taralog", specifier = ">=0.1.0,<1.0.0" },
+    { name = "taralog", specifier = ">=1.0.0,<2.0.0" },
     { name = "taraqueue", extras = ["redis"], specifier = ">=0.6.4,<1.0.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0,<1.0.0" },
     { name = "yarl", specifier = ">=1.18.3,<2.0.0" },
