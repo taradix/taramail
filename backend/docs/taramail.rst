@@ -12,6 +12,14 @@ Subpackages
 Submodules
 ----------
 
+taramail.admin module
+---------------------
+
+.. automodule:: taramail.admin
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 taramail.alias module
 ---------------------
 
@@ -24,6 +32,22 @@ taramail.api module
 -------------------
 
 .. automodule:: taramail.api
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+taramail.api_token module
+-------------------------
+
+.. automodule:: taramail.api_token
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+taramail.audit module
+---------------------
+
+.. automodule:: taramail.audit
    :members:
    :show-inheritance:
    :undoc-members:
