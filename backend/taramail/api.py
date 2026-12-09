@@ -706,7 +706,7 @@ SECRET_PARAMETER = re.compile(r"pass|secret|token|key", re.IGNORECASE)
 
 
 def mask_secrets(value):
-    """Value with the values of secret parameters replaced by *, at any depth."""
+    """Value with the values of secret parameters replaced by ``*``, at any depth."""
     if isinstance(value, dict):
         return {k: "*" if SECRET_PARAMETER.search(k) else mask_secrets(v) for k, v in value.items()}
     if isinstance(value, list):
