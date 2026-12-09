@@ -6,8 +6,9 @@ import re
 
 logger = logging.getLogger(__name__)
 
-# Names of parameters whose values are masked in the audit log: too broad is harmless, too narrow leaks.
-SECRET_PARAMETER = re.compile(r"pass|secret|token|key", re.IGNORECASE)
+# Names of parameters whose values are masked in the audit log: too broad hides values, too narrow leaks.
+# A key only at the end of the name, like api_key, so key_size stays visible.
+SECRET_PARAMETER = re.compile(r"pass|secret|token|key$", re.IGNORECASE)
 
 
 def printable(value: str) -> str:
