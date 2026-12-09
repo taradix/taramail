@@ -185,7 +185,7 @@ class FakeOIDCProvider:
         access_token = token_urlsafe(16)
         self.access_tokens[access_token] = sub
         self.token_clients[access_token] = client_id
-        tokens = {"access_token": access_token, "id_token": f"id-{sub}"}
+        tokens = {"access_token": access_token, "id_token": f"id-{sub}", "expires_in": 300}
         if new_refresh_token:
             tokens["refresh_token"] = token_urlsafe(16)
             self.refresh_tokens[tokens["refresh_token"]] = sub

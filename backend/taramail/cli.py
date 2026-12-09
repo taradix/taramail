@@ -41,18 +41,27 @@ class OAuthDeviceAuth(AuthBase):
     """Send the cached OAuth access token, and log in with the device flow on a 401.
 
     Without a cached token, a request goes without one, so a client on the
-    API's loopback never logs in. On a 401, the refresh token gets a new
-    access token, or else the user approves a device login in a browser;
-    then the request is sent again, once.
+    API's loopback never logs in. An expired token is refreshed before
+    sending, since nginx logs each token the API refuses for netfilter to
+    ban. On a 401, the refresh token gets a new access token, or else the
+    user approves a device login in a browser; then the request is sent
+    again, once.
     """
 
     oidc: OIDCClient
     cache_path: Path
     sleep: Callable[[float], None] = time.sleep
+    clock: Callable[[], float] = time.time
     output: TextIO = field(factory=lambda: sys.stderr)
 
     def __call__(self, r):
-        if access_token := self.load().get("access_token"):
+        tokens = self.load()
+        if tokens and tokens.get("expires_at", 0) <= self.clock():
+            tokens = self.refresh() or {}
+            if tokens:
+                self.save(tokens)
+
+        if access_token := tokens.get("access_token"):
             r.headers["Authorization"] = f"Bearer {access_token}"
 
         r.register_hook("response", self.handle_401)
@@ -108,6 +117,8 @@ class OAuthDeviceAuth(AuthBase):
 
     def save(self, tokens: dict) -> None:
         """Write the tokens readable only by the user: they are as good as a password."""
+        # Expire 30 seconds early, so a token doesn't expire on its way to the API.
+        tokens = {**tokens, "expires_at": self.clock() + tokens.get("expires_in", 0) - 30}
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.cache_path.touch(mode=0o600)
         self.cache_path.write_text(json.dumps(tokens))
