@@ -865,6 +865,7 @@ class NetfilterService:
             # SOGo logs login names raw, a newline in one forges a whole line: nginx logs the failure instead.
             "nginx": {
                 7: r"^SOGo login failed from ([0-9a-f\.:]+)$",
+                8: r"^API token rejected from ([0-9a-f\.:]+)$",
             },
         }
 

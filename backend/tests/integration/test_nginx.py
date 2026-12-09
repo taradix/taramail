@@ -60,16 +60,12 @@ def test_nginx_challenges_dav_without_credentials(nginx_session):
     assert_that(error.value.response, has_properties(status_code=401))
 
 
-@pytest.mark.parametrize("headers", [
-    {},
-    {"X-Forwarded-For": "192.168.1.10"},
-])
-def test_nginx_denies_api_from_docker_gateway(nginx_session, headers):
-    """Clients that appear as the Docker bridge gateway, like those through the userland proxy, should not reach the API."""
+def test_nginx_api_needs_token(nginx_session):
+    """A client that isn't on the API's loopback should reach the API, which asks for a token."""
     with pytest.raises(HTTPError) as error:
-        nginx_session.get("/api/domains", headers=headers)
+        nginx_session.get("/api/domains")
 
-    assert_that(error.value.response, has_properties(status_code=403))
+    assert_that(error.value.response, has_properties(status_code=401))
 
 
 def proxy_protocol_get(ip, path, client="192.168.1.10"):
@@ -89,6 +85,6 @@ def test_nginx_proxy_protocol_listener(nginx_service):
     assert_that(proxy_protocol_get(nginx_service.ip, "/"), starts_with("HTTP/1.1 301"))
 
 
-def test_nginx_proxy_protocol_denies_api(nginx_service):
-    """A PROXY header claiming a LAN client should not reach the API: it is allowed by the connecting peer."""
-    assert_that(proxy_protocol_get(nginx_service.ip, "/api/domains"), starts_with("HTTP/1.1 403"))
+def test_nginx_proxy_protocol_api(nginx_service):
+    """A client through the PROXY protocol listener, like taramux, should reach the API, which asks for a token."""
+    assert_that(proxy_protocol_get(nginx_service.ip, "/api/domains", client="203.0.113.7"), starts_with("HTTP/1.1 401"))

@@ -171,7 +171,7 @@ def api_session(oidc_provider):
 def test_oauth_device_auth_cached_token(device_auth, api_session, oidc_provider, sub):
     """A cached access token the API accepts should be sent without logging in."""
     oidc_provider.access_tokens["cached"] = sub
-    device_auth.save({"access_token": "cached"})
+    device_auth.save({"access_token": "cached", "expires_in": 300})
     response = api_session.post("/api/domains", json={"domain": "example.com"}, auth=device_auth)
     assert response.request.headers["Authorization"] == "Bearer cached"
     assert oidc_provider.device_codes == {}
@@ -196,21 +196,37 @@ def test_oauth_device_auth_login(device_auth, api_session, polls):
     assert stat.S_IMODE(device_auth.cache_path.stat().st_mode) == 0o600
 
 
-def test_oauth_device_auth_refresh(device_auth, api_session, oidc_provider, sub, polls):
-    """A 401 with a cached refresh token should refresh instead of logging in."""
+def test_oauth_device_auth_refresh_expired(device_auth, api_session, oidc_provider, sub, polls):
+    """An expired access token should be refreshed before sending, so the API never refuses it."""
     oidc_provider.refresh_tokens["refresh"] = sub
     device_auth.save({"access_token": "expired", "refresh_token": "refresh"})
     response = api_session.post("/api/domains", auth=device_auth)
     assert response.status_code == 200
+    assert response.history == []
     assert polls == []
     assert device_auth.load()["access_token"] != "expired"  # noqa: S105
 
 
-def test_oauth_device_auth_refresh_refused(device_auth, api_session, polls):
-    """A refresh token the provider refuses should log in instead."""
-    device_auth.save({"access_token": "expired", "refresh_token": "ended"})
+def test_oauth_device_auth_refresh_on_401(device_auth, api_session, oidc_provider, sub, polls):
+    """A 401 to an access token not yet expired should refresh instead of logging in."""
+    oidc_provider.refresh_tokens["refresh"] = sub
+    device_auth.save({"access_token": "revoked", "refresh_token": "refresh", "expires_in": 300})
     response = api_session.post("/api/domains", auth=device_auth)
     assert response.status_code == 200
+    assert response.history[0].request.headers["Authorization"] == "Bearer revoked"
+    assert polls == []
+
+
+@pytest.mark.parametrize("tokens", [
+    {"access_token": "expired"},
+    {"access_token": "expired", "refresh_token": "ended"},
+])
+def test_oauth_device_auth_expired_not_sent(device_auth, api_session, polls, tokens):
+    """An expired access token that can't be refreshed should not be sent, then the user should log in."""
+    device_auth.save(tokens)
+    response = api_session.post("/api/domains", auth=device_auth)
+    assert response.status_code == 200
+    assert "Authorization" not in response.history[0].request.headers
     assert polls == [5, 5]
 
 
