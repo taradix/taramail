@@ -132,7 +132,8 @@ def require_admin(
     client_host = request.client and request.client.host
     try:
         with db_transaction(auth.tokens.db):
-            return auth.authenticate(credentials and credentials.credentials, request.method, client_host)
+            # For the audit log of the API.
+            request.state.admin = auth.authenticate(credentials and credentials.credentials, request.method, client_host)
     except AdminAuthError as e:
         raise HTTPException(401, str(e), headers={"WWW-Authenticate": "Bearer"}) from None
     except AdminDeniedError as e:
@@ -140,6 +141,8 @@ def require_admin(
     except OIDCError as e:
         logging.getLogger("uvicorn").warning("API: OIDC provider unavailable: %s", e)
         raise HTTPException(503, "The sign-in provider is unavailable, try again later") from None
+
+    return request.state.admin
 
 
 def get_sogo_creds():
