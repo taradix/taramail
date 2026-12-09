@@ -39,3 +39,8 @@ def audit_line(admin: str, method: str, path: str, status_code: int, body: bytes
         return f"{line} {json.dumps(mask_secrets(json.loads(body)))}"
     except ValueError:
         return f"{line} -"
+
+
+def log_audit(admin: str, method: str, path: str, status_code: int, body: bytes) -> None:
+    """Log the line of a request to the audit log."""
+    logger.info(audit_line(admin, method, path, status_code, body))

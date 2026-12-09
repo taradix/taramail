@@ -59,8 +59,7 @@ from taramail.api_token import (
     ApiTokenNotFoundError,
     ApiTokenValidationError,
 )
-from taramail.audit import audit_line
-from taramail.audit import logger as audit_logger
+from taramail.audit import log_audit
 from taramail.auth import (
     AuthContext,
     AuthDeniedError,
@@ -710,8 +709,7 @@ async def log_api_writes(request: Request, call_next):
         return response
     finally:
         # "-" when no admin was authenticated, like a request refused with 401 or 403.
-        admin = getattr(request.state, "admin", "-")
-        audit_logger.info(audit_line(admin, request.method, request.url.path, status_code, body))
+        log_audit(getattr(request.state, "admin", "-"), request.method, request.url.path, status_code, body)
 
 
 @app.exception_handler(Exception)
