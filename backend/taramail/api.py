@@ -41,6 +41,7 @@ from prometheus_client import (
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import EmailStr
 
+from taramail.admin import READ_METHODS
 from taramail.alias import (
     AliasAlreadyExistsError,
     AliasCreate,
@@ -58,6 +59,7 @@ from taramail.api_token import (
     ApiTokenNotFoundError,
     ApiTokenValidationError,
 )
+from taramail.audit import log_audit
 from taramail.auth import (
     AuthContext,
     AuthDeniedError,
@@ -161,7 +163,7 @@ from taramail.transport import (
     TransportValidationError,
 )
 
-logger = logging.getLogger("uvicorn")
+logger = logging.getLogger(__name__)
 app = FastAPI(
     docs_url="/api/swagger",
     openapi_url="/api/openapi.json",
@@ -691,6 +693,23 @@ def create_error_handler(exc_class, status_code):
 
 for exc_type, status in error_handlers.items():
     app.exception_handler(exc_type)(create_error_handler(exc_type, status))
+
+
+@app.middleware("http")
+async def log_api_writes(request: Request, call_next):
+    """Log who made each write to the API, with its parameters and status."""
+    if not request.url.path.startswith("/api/") or request.method in READ_METHODS:
+        return await call_next(request)
+
+    body = await request.body()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        # "-" when no admin was authenticated, like a request refused with 401 or 403.
+        log_audit(getattr(request.state, "admin", "-"), request.method, request.url.path, status_code, body)
 
 
 @app.exception_handler(Exception)

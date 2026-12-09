@@ -847,3 +847,65 @@ def test_api_read_only_token(api_app, unique):
     assert api_app.get("/api/domains", headers=headers).status_code == 200
     response = api_app.post("/api/domains", json={"domain": unique("domain"), "restart_sogo": False}, headers=headers)
     assert response.status_code == 403
+
+
+
+def audit_lines(caplog):
+    """Messages of the audit log of the API."""
+    return [r.getMessage() for r in caplog.records if r.name == "taramail.audit"]
+
+
+def test_api_audit_write(api_app, caplog, unique):
+    """A write with a token should log the token's name, the request, its status and its parameters."""
+    domain = unique("domain")
+    caplog.set_level("INFO", "taramail.audit")
+    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.delete(f"/api/domains/{domain}")
+    assert audit_lines(caplog) == [
+        f'token:test POST /api/domains 200 {{"domain": "{domain}", "restart_sogo": false}}',
+        f"token:test DELETE /api/domains/{domain} 200",
+    ]
+
+
+def test_api_audit_read(api_app, caplog):
+    """A read should not be logged."""
+    caplog.set_level("INFO", "taramail.audit")
+    api_app.get("/api/domains")
+    assert audit_lines(caplog) == []
+
+
+def test_api_audit_refused(api_app, caplog):
+    """A write refused before anyone was authenticated should be logged as -."""
+    del api_app.headers["Authorization"]
+    caplog.set_level("INFO", "taramail.audit")
+    api_app.delete("/api/domains/example.com")
+    assert audit_lines(caplog) == ["- DELETE /api/domains/example.com 401"]
+
+
+def test_api_audit_invalid_json(api_app, caplog):
+    """A body that is not JSON should be refused before authenticating, so its admin is -."""
+    caplog.set_level("INFO", "taramail.audit")
+    api_app.post("/api/domains", content=b"{", headers={"Content-Type": "application/json"})
+    assert audit_lines(caplog) == ["- POST /api/domains 422 -"]
+
+
+def test_api_audit_loopback(api_app, caplog):
+    """A write from loopback should be logged as localhost."""
+    caplog.set_level("INFO", "taramail.audit")
+    with TestClient(api_app.app, base_url="https://testserver", client=("127.0.0.1", 50000)) as client:
+        client.delete("/api/tokens/0")
+
+    assert audit_lines(caplog) == ["localhost DELETE /api/tokens/0 404"]
+
+
+def test_api_query_parameters(api_app):
+    """Only parameters of the routes should be query parameters, never the arguments of a dependency."""
+    schema = api_app.get("/api/openapi.json").json()
+    names = {
+        parameter["name"]
+        for operations in schema["paths"].values()
+        for operation in operations.values()
+        for parameter in operation.get("parameters", [])
+        if parameter["in"] == "query"
+    }
+    assert names == {"domain"}

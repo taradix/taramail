@@ -2,7 +2,6 @@
 
 import logging
 import os
-from functools import partial
 from typing import Annotated
 
 from fastapi import (
@@ -40,6 +39,8 @@ from taramail.store import (
     Store,
 )
 
+logger = logging.getLogger(__name__)
+
 
 async def get_db():
     with get_db_session() as db:
@@ -47,7 +48,6 @@ async def get_db():
 
 DbDep = Annotated[DBSession, Depends(get_db)]
 
-# Functions without parameters: FastAPI would make from_env's env a query parameter.
 def get_queue():
     return RedisQueue.from_env()
 
@@ -58,7 +58,9 @@ def get_store():
 
 StoreDep = Annotated[Store, Depends(get_store)]
 
-get_memcached = partial(MemcachedStore.from_host, "memcached")
+def get_memcached():
+    return MemcachedStore.from_host("memcached")
+
 MemcachedDep = Annotated[Store, Depends(get_memcached)]
 
 
@@ -132,14 +134,17 @@ def require_admin(
     client_host = request.client and request.client.host
     try:
         with db_transaction(auth.tokens.db):
-            return auth.authenticate(credentials and credentials.credentials, request.method, client_host)
+            # For the audit log of the API.
+            request.state.admin = auth.authenticate(credentials and credentials.credentials, request.method, client_host)
     except AdminAuthError as e:
         raise HTTPException(401, str(e), headers={"WWW-Authenticate": "Bearer"}) from None
     except AdminDeniedError as e:
         raise HTTPException(403, str(e)) from None
     except OIDCError as e:
-        logging.getLogger("uvicorn").warning("API: OIDC provider unavailable: %s", e)
+        logger.warning("API: OIDC provider unavailable: %s", e)
         raise HTTPException(503, "The sign-in provider is unavailable, try again later") from None
+
+    return request.state.admin
 
 
 def get_sogo_creds():

@@ -36,6 +36,14 @@ taramail.testing.managers module
    :show-inheritance:
    :undoc-members:
 
+taramail.testing.oidc module
+----------------------------
+
+.. automodule:: taramail.testing.oidc
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 taramail.testing.services module
 --------------------------------
 

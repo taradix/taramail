@@ -12,6 +12,14 @@ Subpackages
 Submodules
 ----------
 
+taramail.admin module
+---------------------
+
+.. automodule:: taramail.admin
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 taramail.alias module
 ---------------------
 
@@ -24,6 +32,22 @@ taramail.api module
 -------------------
 
 .. automodule:: taramail.api
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+taramail.api\_token module
+--------------------------
+
+.. automodule:: taramail.api_token
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+taramail.audit module
+---------------------
+
+.. automodule:: taramail.audit
    :members:
    :show-inheritance:
    :undoc-members:
@@ -64,6 +88,14 @@ taramail.dkim module
 --------------------
 
 .. automodule:: taramail.dkim
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+taramail.dmarc module
+---------------------
+
+.. automodule:: taramail.dmarc
    :members:
    :show-inheritance:
    :undoc-members:
@@ -140,6 +172,14 @@ taramail.netfilter module
    :show-inheritance:
    :undoc-members:
 
+taramail.oidc module
+--------------------
+
+.. automodule:: taramail.oidc
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 taramail.password module
 ------------------------
 
@@ -180,6 +220,14 @@ taramail.schemas module
    :show-inheritance:
    :undoc-members:
 
+taramail.socketmap module
+-------------------------
+
+.. automodule:: taramail.socketmap
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 taramail.sogo module
 --------------------
 
@@ -192,6 +240,14 @@ taramail.spf module
 -------------------
 
 .. automodule:: taramail.spf
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+taramail.sso module
+-------------------
+
+.. automodule:: taramail.sso
    :members:
    :show-inheritance:
    :undoc-members:
