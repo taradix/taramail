@@ -1,5 +1,8 @@
 """Unit tests for the cli module."""
 
+import io
+import json
+import stat
 from unittest.mock import Mock, patch
 
 import pytest
@@ -8,6 +11,7 @@ from yarl import URL
 
 from taramail.cli import (
     DEFAULT_API_URL,
+    OAuthDeviceAuth,
     add_command_args,
     call_api,
     get_arg_type,
@@ -16,6 +20,9 @@ from taramail.cli import (
     make_args_parser,
 )
 from taramail.http import HTTPSession
+from taramail.oidc import OIDCClient, OIDCError
+
+API_URL = "http://api.test.local/"
 
 
 @pytest.mark.parametrize(
@@ -119,3 +126,98 @@ def test_main_help(capsys):
 
     captured = capsys.readouterr()
     assert "usage" in captured.out
+
+
+@pytest.fixture
+def sub(oidc_provider):
+    return oidc_provider.add_user(preferred_username="alice")
+
+
+@pytest.fixture
+def polls():
+    return []
+
+
+@pytest.fixture
+def device_auth(oidc_provider, sub, polls, tmp_path):
+    """Auth of the public client, which approves every pending login on its second poll."""
+    oidc = OIDCClient(oidc_provider.discovery_url, oidc_provider.public_client_id, session=oidc_provider)
+
+    def sleep(interval):
+        polls.append(interval)
+        if len(polls) == 2:
+            for device_code in oidc_provider.device_codes:
+                oidc_provider.approve(sub, device_code)
+
+    return OAuthDeviceAuth(oidc, tmp_path / "taramail" / "token.json", sleep=sleep, output=io.StringIO())
+
+
+@pytest.fixture
+def api_session(oidc_provider):
+    """Session of an API that accepts the access tokens of the provider, and loopback without any."""
+    def callback(request):
+        authorization = request.headers.get("Authorization")
+        if authorization is None and request.headers.get("X-Test-Loopback"):
+            return 200, {}, "{}"
+        if (authorization or "").removeprefix("Bearer ") in oidc_provider.access_tokens:
+            return 200, {}, "{}"
+        return 401, {}, "{}"
+
+    with responses.RequestsMock() as rsps:
+        rsps.add_callback(responses.POST, f"{API_URL}api/domains", callback=callback)
+        yield HTTPSession(API_URL)
+
+
+def test_oauth_device_auth_cached_token(device_auth, api_session, oidc_provider, sub):
+    """A cached access token the API accepts should be sent without logging in."""
+    oidc_provider.access_tokens["cached"] = sub
+    device_auth.save({"access_token": "cached"})
+    response = api_session.post("/api/domains", json={"domain": "example.com"}, auth=device_auth)
+    assert response.request.headers["Authorization"] == "Bearer cached"
+    assert oidc_provider.device_codes == {}
+
+
+def test_oauth_device_auth_loopback(device_auth, api_session, oidc_provider):
+    """Without a cached token, a request the API accepts should go without one, and not log in."""
+    response = api_session.post("/api/domains", headers={"X-Test-Loopback": "1"}, auth=device_auth)
+    assert "Authorization" not in response.request.headers
+    assert oidc_provider.device_codes == {}
+
+
+def test_oauth_device_auth_login(device_auth, api_session, polls):
+    """A 401 without a refresh token should log in, poll until approved, and send the request again."""
+    response = api_session.post("/api/domains", json={"domain": "example.com"}, auth=device_auth)
+    assert response.status_code == 200
+    assert response.history[0].status_code == 401
+    assert json.loads(response.request.body) == {"domain": "example.com"}
+    assert polls == [5, 5]
+    assert "device?user_code=ABCD-EFGH" in device_auth.output.getvalue()
+    assert "access_token" in device_auth.load()
+    assert stat.S_IMODE(device_auth.cache_path.stat().st_mode) == 0o600
+
+
+def test_oauth_device_auth_refresh(device_auth, api_session, oidc_provider, sub, polls):
+    """A 401 with a cached refresh token should refresh instead of logging in."""
+    oidc_provider.refresh_tokens["refresh"] = sub
+    device_auth.save({"access_token": "expired", "refresh_token": "refresh"})
+    response = api_session.post("/api/domains", auth=device_auth)
+    assert response.status_code == 200
+    assert polls == []
+    assert device_auth.load()["access_token"] != "expired"  # noqa: S105
+
+
+def test_oauth_device_auth_refresh_refused(device_auth, api_session, polls):
+    """A refresh token the provider refuses should log in instead."""
+    device_auth.save({"access_token": "expired", "refresh_token": "ended"})
+    response = api_session.post("/api/domains", auth=device_auth)
+    assert response.status_code == 200
+    assert polls == [5, 5]
+
+
+def test_oauth_device_auth_login_expired(device_auth, oidc_provider):
+    """A device login that expires before approval should raise its error."""
+    device_auth.sleep = lambda interval: oidc_provider.device_codes.clear()
+    with pytest.raises(OIDCError) as excinfo:
+        device_auth.login()
+
+    assert excinfo.value.error == "expired_token"
