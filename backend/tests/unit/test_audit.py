@@ -62,6 +62,8 @@ def test_printable(value, expected):
      {"Password2": "*", "client_secret": "*", "api_key": "*", "token": "*"}),
     ({"relay": {"password": "x"}, "list": [{"passwd": "x"}, "y"]}, {"relay": {"password": "*"}, "list": [{"passwd": "*"}, "y"]}),
     ({"password": {"nested": "x"}}, {"password": "*"}),
+    ({"key": "x", "private_key": "x", "key_size": 2048, "dkim_selector": "dkim"},
+     {"key": "*", "private_key": "*", "key_size": 2048, "dkim_selector": "dkim"}),
     (["x", 1, None], ["x", 1, None]),
 ])
 def test_mask_secrets(value, expected):
