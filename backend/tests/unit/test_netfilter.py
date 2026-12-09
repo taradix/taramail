@@ -533,6 +533,7 @@ def test_netfilter_service_match(source, message, expected):
         ("postfix", "Nov 30 12:00:00 test postfix/smtpd[1]: improper command pipelining after EHLO from"
          " unknown[1.2.3.4]: warning: unknown[9.9.9.9]: SASL PLAIN authentication failed: x"),
         ("nginx", "1.2.3.4 - - [01/Dec/2026:12:25:44 +0000] \"GET /SOGo login failed from 9.9.9.9 HTTP/2.0\" 404"),
+        ("nginx", "1.2.3.4 - - [01/Dec/2026:12:25:44 +0000] \"GET /API token rejected from 9.9.9.9 HTTP/2.0\" 404"),
     ],
 )
 def test_netfilter_service_match_none(source, message):

@@ -12,6 +12,7 @@ import ssl
 
 import aiodocker
 import pytest
+import requests
 
 from taramail.netfilter import ContainerLogs, NetfilterService, is_ip
 
@@ -59,3 +60,15 @@ async def test_netfilter_postfix_non_smtp_command(postfix_service):
     assert rule_id == 4
     assert is_ip(address)
 
+
+
+def api_rejected_token(host):
+    response = requests.get(f"https://{host}/api/domains", headers={"Authorization": "Bearer unknown"}, verify=False, timeout=10)  # noqa: S501
+    assert response.status_code == 401
+
+
+async def test_netfilter_nginx_rejected_api_token(nginx_service):
+    """A token the API refuses should match the nginx rule in the nginx container log."""
+    rule_id, address = await match_logs(nginx_service, "nginx", lambda: api_rejected_token(nginx_service.ip))
+    assert rule_id == 8
+    assert is_ip(address)
