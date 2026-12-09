@@ -163,7 +163,7 @@ from taramail.transport import (
     TransportValidationError,
 )
 
-logger = logging.getLogger("uvicorn")
+logger = logging.getLogger(__name__)
 audit_logger = logging.getLogger("taramail.audit")
 app = FastAPI(
     docs_url="/api/swagger",

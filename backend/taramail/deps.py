@@ -40,6 +40,8 @@ from taramail.store import (
     Store,
 )
 
+logger = logging.getLogger(__name__)
+
 
 async def get_db():
     with get_db_session() as db:
@@ -139,7 +141,7 @@ def require_admin(
     except AdminDeniedError as e:
         raise HTTPException(403, str(e)) from None
     except OIDCError as e:
-        logging.getLogger("uvicorn").warning("API: OIDC provider unavailable: %s", e)
+        logger.warning("API: OIDC provider unavailable: %s", e)
         raise HTTPException(503, "The sign-in provider is unavailable, try again later") from None
 
     return request.state.admin

@@ -20,7 +20,7 @@ from taramail.db import DBSession
 from taramail.deps import DbDep
 from taramail.http import HTTPSession
 
-logger = logging.getLogger("uvicorn")
+logger = logging.getLogger(__name__)
 app = FastAPI(title="Custom Exporter")
 
 registry = CollectorRegistry()
