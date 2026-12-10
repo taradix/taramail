@@ -7,17 +7,14 @@ Thank you for thinking of contributing!
 Reporting issues
 ----------------
 
-Include the following information in your post:
+Include the following information in your issue:
 
--   Describe what you expected to happen.
--   If possible, include a `minimal reproducible example`_ to help us
-    identify the issue. This also helps check that the issue is not with
-    your own code.
--   Describe what actually happened. Include the full traceback if there
-    was an exception.
--   List your Python and other versions. If possible, check if this
-    issue is already fixed in the latest releases or the latest code in
-    the repository.
+-   What you expected to happen.
+-   What actually happened, with the full traceback if there was an
+    error.
+-   If possible, a `minimal reproducible example`_.
+-   The versions you use, and whether the issue still happens on the
+    latest code in ``main``.
 
 .. _minimal reproducible example: https://stackoverflow.com/help/minimal-reproducible-example
 
@@ -25,175 +22,94 @@ Include the following information in your post:
 Submitting patches
 ------------------
 
-If there is not an open issue for what you want to submit, prefer
-opening one for discussion before working on a PR. You can work on any
-issue that doesn't have an open PR linked to it or a maintainer assigned
-to it. These show up in the sidebar. No need to ask if you can work on
-an issue that interests you.
+If there is no open issue for what you want to submit, open one for
+discussion before working on a pull request.
 
 Include the following in your patch:
 
--   Use `Black`_ to format your code. This and other tools will run
-    automatically if you install `pre-commit`_ using the instructions
-    below.
--   Include tests if your patch adds or changes code. Make sure the test
-    fails without your patch.
--   Update any relevant docs pages and docstrings. Docs pages and
-    docstrings should be wrapped at 72 characters.
+-   Tests if your patch adds or changes code. Make sure they fail
+    without your patch.
+-   Updates to the relevant docs and docstrings.
 
-.. _Black: https://black.readthedocs.io
-.. _pre-commit: https://pre-commit.com
+Code is linted with `Ruff`_, which ``make check`` runs.
+
+.. _Ruff: https://docs.astral.sh/ruff/
 
 
-Setting up
-----------
+Setup
+-----
 
--   Download and install:
+Install:
 
-    - `Git`_
-    - `Miniconda`_ - Check the box "Add to PATH environment variable"
+-   `Git`_
+-   `uv`_, which installs the Python version in ``.python-version``
+-   ``make``
+-   `Docker`_ with Compose
+-   `Node.js`_, in the version in ``.nvmrc``
 
--   Install dependencies with ``conda``:
-
-    .. code-block:: text
-
-        > conda install --channel=conda-forge make poetry
-
--   Make sure you have a `GitHub account`_.
--   Configure git with your `username`_ and `email`_.
-
-    .. code-block:: text
-
-        > git config --global user.name "<your full name>""
-        > git config --global user.email <your email address>
-
--   `Generate new token (classic)`_
-
-    - Expiration: No expiration
-    - Permissions: "repo" and "workflow"
-
--   Configure git with your token:
-
-    .. code-block:: text
-
-        > git config --global credential.helper manager
-        > git clone https://github.com/taradix/taramail
-        Cloning into 'taramail'...
-
-    - Select "manager"
-    - Check "Always use this from now on" and press "Select"
-    - Sign in with token and paste your token
-
--   Change into the ``taramail`` directory:
-
-    .. code-block:: text
-
-        > cd taramail
-
--   Create a virtualenv.
-
-    .. code-block:: text
-
-        > make setup
-
-.. _git: https://git-scm.com/download/win
-.. _miniconda: https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe
-.. _username: https://docs.github.com/en/github/using-git/setting-your-username-in-git
-.. _email: https://docs.github.com/en/github/setting-up-and-managing-your-github-user-account/setting-your-commit-email-address
-.. _GitHub account: https://github.com/join
-.. _Generate new token (classic): https://github.com/settings/tokens
-.. _Clone: https://docs.github.com/en/github/getting-started-with-github/fork-a-repo#step-2-create-a-local-clone-of-your-fork
-
-
-Troubleshooting
----------------
-
--   .. code-block:: text
-
-        Solving environment: failed
-
-        ResolvePackageNotFound:
-          - python=3.13
-
-    The cache is probably corrupt - run ``conda clean -a``.
-
-Starting to code
-----------------
-
--   Create a branch to identify the issue you would like to work on.
-
-    .. code-block:: text
-
-        > git fetch origin
-        > git checkout -b <your branch name> origin/main
-
--   Using your favorite editor, make your changes,
-    `committing as you go`_.
--   Include tests that cover any code changes you make. Make sure the
-    test fails without your patch. Run the tests as described below.
--   Push your commits to your branch on GitHub and
-    `create a pull request`_. Link to the issue being addressed with
-    ``fixes #123`` in the pull request.
-
-    .. code-block:: text
-
-        > git push origin <your branch name>
-
-.. _committing as you go: https://afraid-to-commit.readthedocs.io/en/latest/git/commandlinegit.html#commit-your-changes
-.. _create a pull request: https://docs.github.com/en/github/collaborating-with-issues-and-pull-requests/creating-a-pull-request
-
-
-Running the tests
------------------
-
-Run the basic test suite with pytest:
+Clone the repository and install the environment:
 
 .. code-block:: text
 
-    > make test
+    git clone https://github.com/taradix/taramail.git
+    cd taramail
+    make setup
+
+.. _Git: https://git-scm.com/downloads
+.. _uv: https://docs.astral.sh/uv/getting-started/installation/
+.. _Docker: https://docs.docker.com/engine/install/
+.. _Node.js: https://nodejs.org/en/download
 
 
-Checking the syntax
--------------------
+Development
+-----------
 
-Check syntax with ``black`` and ``ruff``:
+Create a branch, commit as you go, and open a pull request that links
+the issue it fixes with ``fixes #123``:
 
 .. code-block:: text
 
-    > poetry install --with check
-    > make check
+    git switch -c <branch> origin/main
+    git push -u origin <branch>
+
+Run the tests and the checks before pushing:
+
+.. code-block:: text
+
+    make test
+    make check
+
+The integration tests start the services with Docker Compose.
 
 
 Building the docs
 -----------------
 
-Build the docs in the ``docs`` directory using Sphinx:
+Build the docs in ``backend/docs`` with `Sphinx`_:
 
 .. code-block:: text
 
-    > poetry install --with docs
-    > make docs
+    make -C backend docs
 
-Update the apidoc when adding new modules:
+Open ``backend/build/html/index.html`` in your browser. When adding a module,
+update the API docs:
 
 .. code-block:: text
 
-    > sphinx-apidoc --force --implicit-namespaces -o docs taramail
+    cd backend && uv run sphinx-apidoc --force --implicit-namespaces -o docs taramail
 
-Open ``build/html/index.html`` in your browser to view the docs.
-
-Read more about `Sphinx <https://www.sphinx-doc.org/en/stable/>`__.
+.. _Sphinx: https://www.sphinx-doc.org/en/master/
 
 
 Upgrading the database
 ----------------------
 
-Auto-generate up upgrade scripts under the ``alembic/versions`` directory
-using a service like ``api``:
+Generate an upgrade script under ``backend/alembic/versions`` with the
+``api`` service:
 
 .. code-block:: text
 
-    > docker compose run -u $(id -u):$(id -g) -v $(pwd)/backend/alembic:/app/alembic --build api \
-      bash -c "alembic upgrade head && alembic revision --autogenerate -m 'my message'"
+    docker compose run -u $(id -u):$(id -g) -v $(pwd)/backend/alembic:/app/alembic --build api \
+      bash -c "alembic upgrade head && alembic revision --autogenerate -m '<message>'"
 
 Read more about `Alembic <https://alembic.sqlalchemy.org/en/latest/>`__.
