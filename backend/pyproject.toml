@@ -69,7 +69,7 @@ taramail-oidc = "taramail.testing.oidc"
 taramail-managers = "taramail.testing.managers"
 taramail-services = "taramail.testing.services"
 taramail-store = "taramail.testing.store"
-taraqueue-queue = "taraqueue.testing.queue"
+taraqueue-fixtures = "taraqueue.testing.fixtures"
 
 [project.entry-points."pytest_unique"]
 db-model = "taramail.testing.unique:unique_db_model"
