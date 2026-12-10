@@ -1466,7 +1466,7 @@ requires-dist = [
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.37,<3.0.0" },
     { name = "sqlalchemy-utils", specifier = ">=0.41.2,<1.0.0" },
     { name = "taralog", specifier = ">=1.0.0,<2.0.0" },
-    { name = "taraqueue", extras = ["redis"], specifier = ">=0.7.0,<1.0.0" },
+    { name = "taraqueue", extras = ["redis"], specifier = ">=0.7.1,<1.0.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.0,<1.0.0" },
     { name = "yarl", specifier = ">=1.18.3,<2.0.0" },
 ]
@@ -1474,14 +1474,14 @@ provides-extras = ["test", "check", "docs"]
 
 [[package]]
 name = "taraqueue"
-version = "0.7.0"
+version = "0.7.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/59/ab/724066adb00f682f19bee1e8b17bccd849ddc27be5ddaa423cc6ebf8edcf/taraqueue-0.7.0.tar.gz", hash = "sha256:cab8db7e98ede46cfa079111f84faa060aec9e45ee4dd8e2cb364574bca2b521", size = 198108, upload-time = "2026-12-10T19:47:18.402Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f9/ae/fee14a8266cd12e8f24d5217eff82389106016e34a8a31e3113687973a97/taraqueue-0.7.1.tar.gz", hash = "sha256:fc384c4b071b9360c27f0d9e8a32bf4e1a3260f9564526d7e36d4b8a24b40cd9", size = 198126, upload-time = "2026-12-10T20:04:12.072Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/da/62/eb42caaf99eb8784bde1370bcb6606162beeb77b0e3a4a15685120da14c1/taraqueue-0.7.0-py3-none-any.whl", hash = "sha256:cbf5832c2c4fe9df2e42e071035b3949f130cdf88813e5bf2e2884871e4c9e1e", size = 8209, upload-time = "2026-12-10T19:47:17.314Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/1b/b1fa7e275100e4e42b23835385680e98d8a09e3981922c8584f3fa60fe9a/taraqueue-0.7.1-py3-none-any.whl", hash = "sha256:69020ab0b3d40fab95f6c4edb58cd9129e017104a4e9919499bc59348b336cf2", size = 8243, upload-time = "2026-12-10T20:04:11.064Z" },
 ]
 
 [package.optional-dependencies]
