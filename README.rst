@@ -17,8 +17,7 @@ Copy ``.env.example`` to ``.env`` and fill in the values:
     cp .env.example .env
 
 Issue the first certificate, as described in `taracert
-<https://github.com/taradix/taracert#first-certificate>`_, for
-``mail.taram.ca`` and ``taram.ca``.
+<https://github.com/taradix/taracert#first-certificate>`_.
 
 Deploy:
 
