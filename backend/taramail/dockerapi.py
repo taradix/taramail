@@ -34,14 +34,13 @@ class DockerapiService:
     name = field()
     containers = field(factory=list)
 
-    async def call(self, action: str) -> None:
-        for container in self.containers:
-            try:
-                func = getattr(container, action)
-            except AttributeError as e:
-                raise DockerapiNotFoundError(f"Action not found: {action}") from e
+    ALLOWED_ACTIONS = frozenset({"show", "restart"})
 
-            await func()
+    async def call(self, action: str) -> None:
+        if action not in self.ALLOWED_ACTIONS:
+            raise DockerapiNotFoundError(f"Action not allowed: {action}")
+        for container in self.containers:
+            await getattr(container, action)()
 
 
 @define(frozen=True)
