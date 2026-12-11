@@ -16,12 +16,15 @@ Connect GitHub to server
 ------------------------
 
 GitHub needs to connect to the deploy server where it can deploy the code merged
-in the repository. First, authorize GitHub to connect to the server by
-appending the public key to the authorized keys on the server:
+in the repository. First, install the forced command from taradix/.github
+``scripts/deploy`` as ``/usr/local/bin/deploy``, owned by root. Then, from the
+directory containing the repository, authorize GitHub to run only that
+command for this directory by appending the public key to the authorized
+keys on the server:
 
 .. code-block:: console
 
-  cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys
+  echo "restrict,command=\"/usr/local/bin/deploy $PWD\" $(cat ~/.ssh/id_rsa.pub)" >> ~/.ssh/authorized_keys
 
 Then, configure the repository secrets with the private key and other
 details about the server:
@@ -29,7 +32,6 @@ details about the server:
 * SSH_PRIVATE_KEY: content of the `taramail_rsa` file
 * SSH_USER: user name to access the server
 * SSH_HOST: hostname/ip-address of your server
-* WORK_DIR: path to the directory containing the repository
 
 Connect server to GitHub
 ------------------------
