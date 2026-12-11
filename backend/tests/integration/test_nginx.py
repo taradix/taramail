@@ -4,7 +4,7 @@ import socket
 import ssl
 
 import pytest
-from hamcrest import assert_that, ends_with, has_entries, has_properties, starts_with
+from hamcrest import assert_that, contains_string, ends_with, has_entries, has_properties, starts_with
 from requests import HTTPError
 
 from taramail.http import HTTPSession
@@ -88,3 +88,28 @@ def test_nginx_proxy_protocol_listener(nginx_service):
 def test_nginx_proxy_protocol_api(nginx_service):
     """A client through the PROXY protocol listener, like taramux, should reach the API, which asks for a token."""
     assert_that(proxy_protocol_get(nginx_service.ip, "/api/domains", client="203.0.113.7"), starts_with("HTTP/1.1 401"))
+
+
+def test_nginx_sets_hsts_with_preload(nginx_session):
+    """The nginx service should send a preload-eligible HSTS header."""
+    response = nginx_session.get("/SOGo/", allow_redirects=False)
+
+    assert_that(response.headers, has_entries({
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+    }))
+
+
+def test_nginx_sets_csp_subset(nginx_session):
+    """The nginx service should send the non-breaking CSP subset."""
+    response = nginx_session.get("/SOGo/", allow_redirects=False)
+
+    assert_that(response.headers, has_entries({
+        "Content-Security-Policy": contains_string("frame-ancestors 'self'"),
+    }))
+
+
+def test_nginx_omits_deprecated_xss_protection(nginx_session):
+    """The nginx service should not send the deprecated X-XSS-Protection header."""
+    response = nginx_session.get("/SOGo/", allow_redirects=False)
+
+    assert "X-XSS-Protection" not in response.headers
