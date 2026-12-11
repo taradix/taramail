@@ -31,6 +31,7 @@ def env_vars():
         "SERVER_HOSTNAME": "test.local",
         "EXTERNAL_RELAY_IPS": "192.0.2.1",
         "CERT_SELF_SIGNED": "1",
+        "CERT_RELOAD_INTERVAL": "1",
         "MEMCACHED_ARGS": "-vv",
         "UNBOUND_CONF": "unbound.test.conf",
         "OIDC_DISCOVERY_URL": "http://id.test.local/.well-known/openid-configuration",

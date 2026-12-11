@@ -399,5 +399,20 @@ if ! postconf -c /opt/postfix/conf > /dev/null; then
   exit 1
 fi
 
+# Reload postfix when taracert replaces the certificate on the shared volume,
+# so signalling a reload never needs the Docker socket. Reparents to the
+# postfix master (PID 1) once this entrypoint execs it below.
+cert=${CERT_RELOAD_FILE:-/etc/letsencrypt/live/fullchain.pem}
+interval=${CERT_RELOAD_INTERVAL:-300}
+(
+  last=$(md5sum "$cert" 2>/dev/null)
+  while sleep "$interval"; do
+    now=$(md5sum "$cert" 2>/dev/null)
+    [ "$now" = "$last" ] && continue
+    last=$now
+    postfix -c /opt/postfix/conf reload
+  done
+) &
+
 # The master must be PID 1 and logs to stdout through maillog_file.
 exec postfix -c /opt/postfix/conf start-fg
