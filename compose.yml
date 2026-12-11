@@ -210,6 +210,8 @@ services:
       - MASTER=${MASTER:-y}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
       - FLATCURVE_EXPERIMENTAL=${FLATCURVE_EXPERIMENTAL:-n}
+      - CERT_RELOAD_INTERVAL=${CERT_RELOAD_INTERVAL:-300}
+      - CERT_RELOAD_FILE=${CERT_RELOAD_FILE:-/etc/letsencrypt/live/fullchain.pem}
     ports:
       - '${DOVEADM_PORT:-127.0.0.1:19991}:12345'
       - '${IMAP_PORT:-143}:143'
@@ -331,9 +333,12 @@ services:
       - certbot-certs:/etc/letsencrypt:ro
       - ./nginx/conf.d/:/etc/nginx/conf.d/:ro,z
       - ./nginx/docker-entrypoint.d/40-trusted-proxies.sh:/docker-entrypoint.d/40-trusted-proxies.sh:ro,z
+      - ./nginx/docker-entrypoint.d/50-reload-on-cert-change.sh:/docker-entrypoint.d/50-reload-on-cert-change.sh:ro,z
       - sogo-web-vol-1:/usr/lib/GNUstep/SOGo/
     environment:
       - NGINX_TRUSTED_PROXIES=${NGINX_TRUSTED_PROXIES:-}
+      - CERT_RELOAD_INTERVAL=${CERT_RELOAD_INTERVAL:-300}
+      - CERT_RELOAD_FILE=${CERT_RELOAD_FILE:-/etc/letsencrypt/live/fullchain.pem}
     networks:
       default:
         aliases:
@@ -399,6 +404,8 @@ services:
       - DBPASS=${DBPASS}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
       - SERVER_HOSTNAME=${SERVER_HOSTNAME}
+      - CERT_RELOAD_INTERVAL=${CERT_RELOAD_INTERVAL:-300}
+      - CERT_RELOAD_FILE=${CERT_RELOAD_FILE:-/etc/letsencrypt/live/fullchain.pem}
     ports:
       - '${SMTP_PORT:-25}:25'
       - '${SMTPS_PORT:-465}:465'

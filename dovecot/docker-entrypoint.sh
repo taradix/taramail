@@ -355,4 +355,19 @@ echo "$(envsubst < /usr/local/bin/maildir_gc.sh)" > /usr/local/bin/maildir_gc.sh
 # May be related to something inside Docker, I seriously don't know
 touch /etc/dovecot/lua/passwd-verify.lua
 
+# Reload dovecot when taracert replaces the certificate on the shared volume,
+# so signalling a reload never needs the Docker socket. Reparents to the
+# dovecot master (PID 1) once this entrypoint execs it below.
+cert=${CERT_RELOAD_FILE:-/etc/letsencrypt/live/fullchain.pem}
+interval=${CERT_RELOAD_INTERVAL:-300}
+(
+  last=$(md5sum "$cert" 2>/dev/null)
+  while sleep "$interval"; do
+    now=$(md5sum "$cert" 2>/dev/null)
+    [ "$now" = "$last" ] && continue
+    last=$now
+    doveadm reload
+  done
+) &
+
 exec "$@"
