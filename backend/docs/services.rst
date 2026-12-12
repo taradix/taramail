@@ -26,6 +26,53 @@ mail server functionalities. Here’s why it’s useful:
 In short, the API exists to make it easier to manage and extend its
 functionality in flexible and efficient ways.
 
+Borgmatic
+---------
+
+`Borgmatic`_ backs up the mail server every night at 01:00, with `Borg`_.
+Here's what it keeps:
+
+* **Mail and its keys**
+
+  The mailboxes, and the mail-crypt keys. Without the keys, the mailboxes
+  can't be read, so the two are always backed up together.
+
+* **DKIM keys**
+
+  Redis's ``dump.rdb``, where the DKIM private keys live.
+
+* **Database**
+
+  A dump of ``DBNAME``: domains, mailboxes, aliases, API tokens and SOGo's
+  data.
+
+* **Rspamd maps**
+
+  The global allow and block maps in ``rspamd/custom``, which the API edits.
+
+Archives are encrypted with ``BORG_PASSPHRASE``. Keep a copy of it, and of
+``.env``, somewhere safe: without the passphrase, the archives can't be read.
+Archives are kept for 7 days, 4 weeks and 6 months.
+
+By default, the archives go to the ``borgmatic-repository`` volume, on the same
+disk as the mail. Set ``BACKUP_REPOSITORY`` to a Borg repository on another
+disk or host, or mount ``borgmatic/offsite.yaml`` instead of
+``borgmatic/config.yaml`` to back up to both ``BACKUP_REPOSITORY_LOCAL`` and
+``BACKUP_REPOSITORY_OFFSITE``.
+
+Back up now, list the archives, or restore the database from the latest one:
+
+.. code-block:: text
+
+    docker compose exec borgmatic borgmatic create --stats
+    docker compose exec borgmatic borgmatic repo-list
+    docker compose exec borgmatic borgmatic restore --archive latest
+
+``make deploy`` also backs up before deploying, when borgmatic is running.
+
+.. _Borgmatic: https://torsion.org/borgmatic/
+.. _Borg: https://www.borgbackup.org/
+
 ClamAV
 ------
 

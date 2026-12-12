@@ -73,6 +73,29 @@ services:
           - taramail-blackbox-exporter
     restart: always
 
+  borgmatic:
+    image: ghcr.io/borgmatic-collective/borgmatic:2.2.2
+    depends_on:
+      - mysql
+    volumes:
+      - ./borgmatic/config.yaml:/etc/borgmatic.d/config.yaml:ro
+      - ./borgmatic/repo-create.sh:/custom-cont-init.d/repo-create.sh:ro
+      - ./rspamd/custom:/backup/rspamd-custom:ro
+      - crypt-vol-1:/backup/crypt:ro
+      - redis-vol-1:/backup/redis:ro
+      - vmail-vol-1:/backup/vmail:ro
+      - borgmatic-repository:/repository
+      - borgmatic-borg-config:/root/.config/borg
+      - borgmatic-borg-cache:/root/.cache/borg
+      - borgmatic-state:/root/.local/state/borgmatic
+    environment:
+      - BORG_PASSPHRASE=${BORG_PASSPHRASE}
+      - BACKUP_REPOSITORY=${BACKUP_REPOSITORY:-/repository}
+      - DBNAME=${DBNAME}
+      - DBROOT=${DBROOT}
+      - TZ=${TZ}
+    restart: always
+
   clamd:
     image: clamav/clamav:1.5.5
     depends_on:
@@ -634,6 +657,10 @@ networks:
 
 volumes:
   backend-docs:
+  borgmatic-borg-cache:
+  borgmatic-borg-config:
+  borgmatic-repository:
+  borgmatic-state:
   clamd-vol-1:
   crypt-vol-1:
   mysql-vol-1:

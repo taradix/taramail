@@ -1,0 +1,7 @@
+<<: !include /etc/borgmatic/config.yaml
+
+repositories: !retain
+  - path: ${BACKUP_REPOSITORY_LOCAL}
+    label: local
+  - path: ${BACKUP_REPOSITORY_OFFSITE}
+    label: offsite
