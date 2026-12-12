@@ -28,6 +28,7 @@ def env_vars():
         "DBROOT": "test",
         "SKIP_FTS": "y",
         "REDIS_PASSWORD": "test",
+        "BORG_PASSPHRASE": "test",
         "SERVER_HOSTNAME": "test.local",
         "EXTERNAL_RELAY_IPS": "192.0.2.1",
         "CERT_SELF_SIGNED": "1",
@@ -84,6 +85,14 @@ def api_session(api_service):
     session = HTTPSession(f"http://{api_service.ip}/")
     session.headers["Authorization"] = f"Bearer {token}"
     return session
+
+
+@pytest.fixture(scope="session")
+def borgmatic_service(compose_server, mysql_service):
+    """Borgmatic service fixture, backing up to its default local repository."""
+    server = compose_server("crond: crond")
+    with server.run("borgmatic") as service:
+        yield service
 
 
 @pytest.fixture(scope="session")

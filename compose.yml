@@ -9,6 +9,8 @@ services:
     image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
     build: backend
     depends_on:
+      borgmatic-init:
+        condition: service_completed_successfully
       dockerapi:
         condition: service_started
       memcached:
@@ -72,6 +74,47 @@ services:
         aliases:
           - taramail-blackbox-exporter
     restart: always
+
+  borgmatic:
+    depends_on:
+      borgmatic-init:
+        condition: service_completed_successfully
+    entrypoint: [ /init ]
+    restart: always
+    extends: borgmatic-init
+
+  borgmatic-init:
+    image: ghcr.io/borgmatic-collective/borgmatic:2.2.2
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./borgmatic/config.yaml:/etc/borgmatic.d/config.yaml:ro
+      - ./rspamd/custom:/backup/rspamd-custom:ro
+      - crypt-vol-1:/backup/crypt:ro
+      - redis-vol-1:/backup/redis:ro
+      - vmail-vol-1:/backup/vmail:ro
+      - borgmatic-repository:/repository
+      - borgmatic-borg-config:/root/.config/borg
+      - borgmatic-borg-cache:/root/.cache/borg
+      - borgmatic-state:/root/.local/state/borgmatic
+    environment:
+      - BORG_PASSPHRASE=${BORG_PASSPHRASE}
+      - BACKUP_REPOSITORY=${BACKUP_REPOSITORY:-/repository}
+      - DBNAME=${DBNAME}
+      - DBROOT=${DBROOT}
+      - TZ=${TZ}
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        if [ -z "$$BORG_PASSPHRASE" ]; then
+          echo "BORG_PASSPHRASE is empty, so no repository is created" >&2
+          exit 1
+        fi
+        borgmatic repo-create --encryption repokey-blake2 --repository local
+        borgmatic create --repository local
+    restart: "no"
 
   clamd:
     image: clamav/clamav:1.5.5
@@ -634,6 +677,10 @@ networks:
 
 volumes:
   backend-docs:
+  borgmatic-borg-cache:
+  borgmatic-borg-config:
+  borgmatic-repository:
+  borgmatic-state:
   clamd-vol-1:
   crypt-vol-1:
   mysql-vol-1:

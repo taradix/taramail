@@ -1,0 +1,25 @@
+source_directories:
+  - /backup/rspamd-custom
+  - /backup/crypt
+  - /backup/redis
+  - /backup/vmail
+
+repositories:
+  - path: ${BACKUP_REPOSITORY}
+    label: local
+
+mariadb_databases:
+  - name: ${DBNAME}
+    hostname: mysql
+    username: root
+    password: ${DBROOT}
+
+keep_daily: 7
+keep_weekly: 4
+keep_monthly: 6
+
+checks:
+  - name: repository
+    frequency: 1 month
+  - name: archives
+    frequency: 1 month

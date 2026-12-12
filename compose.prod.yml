@@ -1,6 +1,7 @@
-# Production overrides of compose.yml: the project, its bridge, and the fixed
-# addresses only production needs. The server's .env enables them for every
-# docker compose command, make deploy included:
+# Production overrides of compose.yml: the project, its bridge, the fixed
+# addresses only production needs, and borgmatic's tararchive repositories.
+# The server's .env enables them for every docker compose command, make deploy
+# included:
 #
 #   COMPOSE_FILE=compose.yml:compose.prod.yml
 name: taramail
@@ -10,6 +11,18 @@ services:
     networks:
       default:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.241
+
+  borgmatic:
+    extends: borgmatic-init
+
+  borgmatic-init:
+    volumes:
+      - ./borgmatic/offsite.yaml:/etc/borgmatic.d/config.yaml:ro
+      - ./borgmatic/config.yaml:/etc/borgmatic/base.yaml:ro
+      - ./ssh:/root/.ssh:ro
+    environment:
+      - BACKUP_REPOSITORY_LOCAL=${BACKUP_REPOSITORY_LOCAL:?}
+      - BACKUP_REPOSITORY_OFFSITE=${BACKUP_REPOSITORY_OFFSITE:?}
 
   nginx:
     networks:
