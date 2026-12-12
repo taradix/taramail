@@ -6,7 +6,7 @@ source_directories:
 
 repositories:
   - path: ${BACKUP_REPOSITORY}
-    label: default
+    label: local
 
 mariadb_databases:
   - name: ${DBNAME}

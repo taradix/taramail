@@ -1,4 +1,4 @@
-<<: !include /etc/borgmatic/config.yaml
+<<: !include /etc/borgmatic/base.yaml
 
 repositories: !retain
   - path: ${BACKUP_REPOSITORY_LOCAL}

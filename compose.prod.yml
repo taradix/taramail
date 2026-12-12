@@ -13,9 +13,12 @@ services:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.241
 
   borgmatic:
+    extends: borgmatic-init
+
+  borgmatic-init:
     volumes:
       - ./borgmatic/offsite.yaml:/etc/borgmatic.d/config.yaml:ro
-      - ./borgmatic/config.yaml:/etc/borgmatic/config.yaml:ro
+      - ./borgmatic/config.yaml:/etc/borgmatic/base.yaml:ro
       - ./ssh:/root/.ssh:ro
     environment:
       - BACKUP_REPOSITORY_LOCAL=${BACKUP_REPOSITORY_LOCAL:?}

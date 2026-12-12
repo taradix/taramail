@@ -47,10 +47,6 @@ deploy undeploy: export IMAGE_TAG ?= $(shell git rev-parse HEAD)
 
 .PHONY: deploy
 deploy: $(TARAMATIC)
-	@echo "==> Backing up..."
-	@if [ -n "$$(docker compose ps --quiet --status running borgmatic)" ]; then \
-		docker compose exec -T borgmatic borgmatic create; \
-	fi
 	@echo "==> Pulling images..."
 	@docker compose pull --quiet
 	@echo "==> Recreating changed services..."

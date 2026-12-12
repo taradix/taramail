@@ -68,7 +68,13 @@ Back up now, list the archives, or restore the database from the latest one:
     docker compose exec borgmatic borgmatic repo-list
     docker compose exec borgmatic borgmatic restore --archive latest
 
-``make deploy`` also backs up before deploying, when borgmatic is running.
+``borgmatic-init`` creates the local repository and backs up to it before the
+API starts and migrates the database, so every deploy has a backup to roll back
+to. When ``BACKUP_REPOSITORY_OFFSITE`` is set, create its repository once:
+
+.. code-block:: text
+
+    docker compose exec borgmatic borgmatic repo-create --encryption repokey-blake2 --repository offsite
 
 .. _Borgmatic: https://torsion.org/borgmatic/
 .. _Borg: https://www.borgbackup.org/
