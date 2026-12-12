@@ -2,7 +2,7 @@
 .env
 
 # SSH key and known_hosts of borgmatic's tararchive repositories
-ssh/
+borgmatic/ssh/
 
 # Lint checker
 node_modules/
