@@ -1,5 +1,7 @@
 """Integration tests for the borgmatic service."""
 
+from subprocess import PIPE, STDOUT
+
 from pytest_xdocker.docker import docker
 from sqlalchemy import text
 
@@ -33,3 +35,19 @@ def test_borgmatic_archives_mail_crypt_keys(borgmatic_service):
     result = borgmatic(borgmatic_service, "list", "--archive", "latest")
 
     assert "backup/crypt" in result
+
+
+def test_borgmatic_finds_latest_archive_from_a_new_container(borgmatic_service, compose_server):
+    """A new container, like after a deploy, should find the archives of the previous one."""
+    borgmatic(borgmatic_service, "create")
+
+    result = (
+        compose_server("crond: crond")
+        .compose(docker)
+        .run("borgmatic")
+        .with_remove()
+        .with_command("borgmatic", "list", "--archive", "latest")
+        .execute(stdout=PIPE, stderr=STDOUT, text=True, check=False)
+    )
+
+    assert "backup/crypt" in result.stdout
