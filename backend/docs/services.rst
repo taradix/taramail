@@ -26,6 +26,48 @@ mail server functionalities. Here’s why it’s useful:
 In short, the API exists to make it easier to manage and extend its
 functionality in flexible and efficient ways.
 
+Borgmatic
+---------
+
+`Borgmatic`_ backs up the mail server with `Borg`_, so it can be restored after
+a lost disk or a bad upgrade. Here's what it keeps:
+
+* **Mail and its keys**
+
+  The mailboxes, and the mail-crypt keys. Without the keys, the mailboxes
+  can't be read, so the two are always backed up together.
+
+* **DKIM keys**
+
+  Redis's ``dump.rdb``, where the DKIM private keys live.
+
+* **Database**
+
+  A dump of ``DBNAME``: domains, mailboxes, aliases, API tokens and SOGo's
+  data.
+
+* **Rspamd maps**
+
+  The global allow and block maps in ``rspamd/custom``, which the API edits.
+
+And when:
+
+* **Before every upgrade**
+
+  A backup to the ``borgmatic-repository`` volume, before the API migrates
+  the database, so there's always one to roll back to.
+
+* **Every night**
+
+  At 01:00, to the volume and, in production, to two other hosts. Archives
+  are kept for 7 days, 4 weeks and 6 months.
+
+Archives are encrypted with ``BORG_PASSPHRASE``. Keep a copy of it, and of
+``.env``, somewhere safe: without the passphrase, the archives can't be read.
+
+.. _Borgmatic: https://torsion.org/borgmatic/
+.. _Borg: https://www.borgbackup.org/
+
 ClamAV
 ------
 
