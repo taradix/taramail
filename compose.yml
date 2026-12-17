@@ -99,7 +99,7 @@ services:
       - borgmatic-borg-cache:/root/.cache/borg
       - borgmatic-state:/root/.local/state/borgmatic
     environment:
-      - BORG_PASSPHRASE=${BORG_PASSPHRASE:?}
+      - BORG_PASSPHRASE=${BORG_PASSPHRASE}
       - DBNAME=${DBNAME}
       - DBROOT=${DBROOT}
       - TZ=${TZ}
@@ -107,6 +107,10 @@ services:
       - sh
       - -ec
       - |
+        if [ -z "$$BORG_PASSPHRASE" ]; then
+          echo "BORG_PASSPHRASE is empty, so no repository is created" >&2
+          exit 1
+        fi
         borgmatic --config /etc/borgmatic/config.yaml repo-create --encryption repokey-blake2
         borgmatic --config /etc/borgmatic/config.yaml create
     restart: "no"

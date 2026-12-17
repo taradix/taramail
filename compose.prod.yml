@@ -21,6 +21,7 @@ services:
       - ./borgmatic/offsite.yaml:/etc/borgmatic.d/offsite.yaml:ro
       - /srv/tararchive/borgmatic/ssh:/root/.ssh:ro
     environment:
+      - BORG_PASSPHRASE=${BORG_PASSPHRASE:?}
       - BORGMATIC_REPOSITORY_LOCAL=${BORGMATIC_REPOSITORY_LOCAL:?}
       - BORGMATIC_REPOSITORY_OFFSITE=${BORGMATIC_REPOSITORY_OFFSITE:?}
 
