@@ -1,9 +1,6 @@
 # Environment variables
 .env
 
-# SSH key and known_hosts of borgmatic's tararchive repositories
-borgmatic/ssh/
-
 # Lint checker
 node_modules/
 

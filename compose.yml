@@ -100,7 +100,7 @@ services:
       - borgmatic-state:/root/.local/state/borgmatic
     environment:
       - BORG_PASSPHRASE=${BORG_PASSPHRASE}
-      - BACKUP_REPOSITORY=${BACKUP_REPOSITORY:-/repository}
+      - BORGMATIC_REPOSITORY_LOCAL=${BORGMATIC_REPOSITORY_LOCAL:-/repository}
       - DBNAME=${DBNAME}
       - DBROOT=${DBROOT}
       - TZ=${TZ}
@@ -112,7 +112,7 @@ services:
           echo "BORG_PASSPHRASE is empty, so no repository is created" >&2
           exit 1
         fi
-        borgmatic repo-create --encryption repokey-blake2 --repository local
+        borgmatic repo-create --encryption repokey-blake2 --make-parent-dirs --repository local
         borgmatic create --repository local
     restart: "no"
 

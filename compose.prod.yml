@@ -18,10 +18,10 @@ services:
   borgmatic-init:
     volumes:
       - ./borgmatic/offsite.yaml:/etc/borgmatic.d/offsite.yaml:ro
-      - ./borgmatic/ssh:/root/.ssh:ro
+      - /srv/tararchive/borgmatic/ssh:/root/.ssh:ro
     environment:
-      - BACKUP_REPOSITORY=${BACKUP_REPOSITORY:?}
-      - BACKUP_REPOSITORY_OFFSITE=${BACKUP_REPOSITORY_OFFSITE:?}
+      - BORGMATIC_REPOSITORY_LOCAL=${BORGMATIC_REPOSITORY_LOCAL:?}
+      - BORGMATIC_REPOSITORY_OFFSITE=${BORGMATIC_REPOSITORY_OFFSITE:?}
 
   nginx:
     networks:
