@@ -56,9 +56,10 @@ Archives are kept for 7 days, 4 weeks and 6 months.
 
 By default, the archives go to the ``borgmatic-repository`` volume, on the same
 disk as the mail. Set ``BACKUP_REPOSITORY`` to a Borg repository on another
-disk or host, or mount ``borgmatic/offsite.yaml`` instead of
-``borgmatic/config.yaml`` to back up to both ``BACKUP_REPOSITORY_LOCAL`` and
-``BACKUP_REPOSITORY_OFFSITE``.
+disk or host. To also back up to ``BACKUP_REPOSITORY_OFFSITE``, mount
+``borgmatic/offsite.yaml`` in ``/etc/borgmatic.d``, as ``compose.prod.yml``
+does. It's a second configuration, so each repository gets its own backup, and
+one can fail without the other.
 
 Back up now, list the archives, or restore the database from the latest one:
 

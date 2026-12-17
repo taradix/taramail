@@ -89,7 +89,7 @@ services:
       mysql:
         condition: service_healthy
     volumes:
-      - ./borgmatic/config.yaml:/etc/borgmatic.d/config.yaml:ro
+      - ./borgmatic:/etc/borgmatic:ro
       - ./rspamd/custom:/backup/rspamd-custom:ro
       - crypt-vol-1:/backup/crypt:ro
       - redis-vol-1:/backup/redis:ro
