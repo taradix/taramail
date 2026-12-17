@@ -76,15 +76,15 @@ services:
     restart: always
 
   borgmatic:
-    depends_on:
-      borgmatic-init:
-        condition: service_completed_successfully
+    environment:
+      - CRON=0 1 * * *
+      - CRON_COMMAND=borgmatic-start repo-create --encryption repokey-blake2 --make-parent-dirs 2>&1; borgmatic-start --stats -v 0 2>&1
     entrypoint: [ /init ]
     restart: always
     extends: borgmatic-init
 
   borgmatic-init:
-    image: ghcr.io/borgmatic-collective/borgmatic:2.2.2
+    image: ghcr.io/borgmatic-collective/borgmatic:2.2.2@sha256:66da4e0545e884feb48aea663326be6b64eeebe76714449a633796d06904e95b
     depends_on:
       mysql:
         condition: service_healthy
@@ -99,8 +99,7 @@ services:
       - borgmatic-borg-cache:/root/.cache/borg
       - borgmatic-state:/root/.local/state/borgmatic
     environment:
-      - BORG_PASSPHRASE=${BORG_PASSPHRASE}
-      - BORGMATIC_REPOSITORY_LOCAL=${BORGMATIC_REPOSITORY_LOCAL:-/repository}
+      - BORG_PASSPHRASE=${BORG_PASSPHRASE:?}
       - DBNAME=${DBNAME}
       - DBROOT=${DBROOT}
       - TZ=${TZ}
@@ -108,12 +107,8 @@ services:
       - sh
       - -ec
       - |
-        if [ -z "$$BORG_PASSPHRASE" ]; then
-          echo "BORG_PASSPHRASE is empty, so no repository is created" >&2
-          exit 1
-        fi
-        borgmatic repo-create --encryption repokey-blake2 --make-parent-dirs --repository local
-        borgmatic create --repository local
+        borgmatic --config /etc/borgmatic/config.yaml repo-create --encryption repokey-blake2
+        borgmatic --config /etc/borgmatic/config.yaml create
     restart: "no"
 
   clamd:

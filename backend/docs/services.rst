@@ -54,28 +54,25 @@ Archives are encrypted with ``BORG_PASSPHRASE``. Keep a copy of it, and of
 ``.env``, somewhere safe: without the passphrase, the archives can't be read.
 Archives are kept for 7 days, 4 weeks and 6 months.
 
-By default, the archives go to the ``borgmatic-repository`` volume, on the same
-disk as the mail. Set ``BORGMATIC_REPOSITORY_LOCAL`` to a Borg repository on
-another disk or host. To also back up to ``BORGMATIC_REPOSITORY_OFFSITE``, mount
-``borgmatic/offsite.yaml`` in ``/etc/borgmatic.d``, as ``compose.prod.yml``
-does. It's a second configuration, so each repository gets its own backup, and
-one can fail without the other.
+The archives go to the ``borgmatic-repository`` volume, on the same disk as the
+mail. ``borgmatic-init`` backs up to it before the API starts and migrates the
+database, so every deploy has a backup to roll back to, even when the other
+repositories are unreachable.
 
-Back up now, list the archives, or restore the database from the latest one:
+To also back up to other repositories, mount ``borgmatic/local.yaml`` and
+``borgmatic/offsite.yaml`` in ``/etc/borgmatic.d``, as ``compose.prod.yml``
+does, and set ``BORGMATIC_REPOSITORY_LOCAL`` and
+``BORGMATIC_REPOSITORY_OFFSITE``. The nightly backup creates their repositories
+if they're missing.
+
+Back up now, list the archives, or restore the database from the volume's
+latest archive:
 
 .. code-block:: text
 
     docker compose exec borgmatic borgmatic create --stats
     docker compose exec borgmatic borgmatic repo-list
-    docker compose exec borgmatic borgmatic restore --archive latest
-
-``borgmatic-init`` creates the local repository and backs up to it before the
-API starts and migrates the database, so every deploy has a backup to roll back
-to. When ``BORGMATIC_REPOSITORY_OFFSITE`` is set, create its repository once:
-
-.. code-block:: text
-
-    docker compose exec borgmatic borgmatic repo-create --encryption repokey-blake2 --make-parent-dirs --repository offsite
+    docker compose exec borgmatic borgmatic restore --repository volume --archive latest
 
 .. _Borgmatic: https://torsion.org/borgmatic/
 .. _Borg: https://www.borgbackup.org/

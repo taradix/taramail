@@ -5,8 +5,8 @@ source_directories:
   - /backup/vmail
 
 repositories:
-  - path: ${BORGMATIC_REPOSITORY_LOCAL}
-    label: local
+  - path: /repository
+    label: volume
 
 mariadb_databases:
   - name: ${DBNAME}

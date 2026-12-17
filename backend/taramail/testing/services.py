@@ -88,8 +88,8 @@ def api_session(api_service):
 
 
 @pytest.fixture(scope="session")
-def borgmatic_service(compose_server, mysql_service):
-    """Borgmatic service fixture, backing up to its default local repository."""
+def borgmatic_service(compose_server, dovecot_service, mysql_service):
+    """Borgmatic service fixture, backing up to the borgmatic-repository volume."""
     server = compose_server("crond: crond")
     with server.run("borgmatic") as service:
         yield service

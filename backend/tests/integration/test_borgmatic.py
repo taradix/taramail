@@ -2,6 +2,7 @@
 
 from subprocess import PIPE, STDOUT
 
+import pytest
 from pytest_xdocker.docker import docker
 from sqlalchemy import text
 
@@ -28,26 +29,37 @@ def test_borgmatic_restore_database(borgmatic_service, db_engine, unique):
         assert connection.execute(query, {"value": value}).scalar() == value
 
 
-def test_borgmatic_archives_mail_crypt_keys(borgmatic_service):
-    """The latest archive should contain the mail-crypt keys volume."""
+@pytest.fixture(scope="module")
+def archived_paths(borgmatic_service, redis_client):
+    """Paths in a new archive."""
+    redis_client.save()
     borgmatic(borgmatic_service, "create")
-
-    result = borgmatic(borgmatic_service, "list", "--archive", "latest")
-
-    assert "backup/crypt" in result
+    return borgmatic(borgmatic_service, "list", "--archive", "latest", "--format", "{path}{NL}").splitlines()
 
 
-def test_borgmatic_finds_latest_archive_from_a_new_container(borgmatic_service, compose_server):
+@pytest.mark.parametrize(
+    "path",
+    [
+        "backup/crypt/ecprivkey.pem",
+        "backup/redis/dump.rdb",
+        "backup/rspamd-custom/global_rcpt_whitelist.map",
+        "backup/vmail",
+    ],
+)
+def test_borgmatic_archives_source(archived_paths, path):
+    """The latest archive should contain each source."""
+    assert path in archived_paths
+
+
+def test_borgmatic_finds_latest_archive_from_a_new_container(archived_paths, compose_server):
     """A new container, like after a deploy, should find the archives of the previous one."""
-    borgmatic(borgmatic_service, "create")
-
     result = (
         compose_server("crond: crond")
         .compose(docker)
         .run("borgmatic")
         .with_remove()
-        .with_command("borgmatic", "list", "--archive", "latest")
-        .execute(stdout=PIPE, stderr=STDOUT, text=True, check=False)
+        .with_command("borgmatic", "list", "--archive", "latest", "--format", "{path}{NL}")
+        .execute(stdout=PIPE, stderr=STDOUT, text=True)
     )
 
-    assert "backup/crypt" in result.stdout
+    assert "backup/crypt/ecprivkey.pem" in result.stdout.splitlines()
