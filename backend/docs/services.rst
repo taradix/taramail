@@ -29,8 +29,8 @@ functionality in flexible and efficient ways.
 Borgmatic
 ---------
 
-`Borgmatic`_ backs up the mail server every night at 01:00, with `Borg`_.
-Here's what it keeps:
+`Borgmatic`_ backs up the mail server with `Borg`_, so it can be restored after
+a lost disk or a bad upgrade. Here's what it keeps:
 
 * **Mail and its keys**
 
@@ -50,29 +50,20 @@ Here's what it keeps:
 
   The global allow and block maps in ``rspamd/custom``, which the API edits.
 
+And when:
+
+* **Before every upgrade**
+
+  A backup to the ``borgmatic-repository`` volume, before the API migrates
+  the database, so there's always one to roll back to.
+
+* **Every night**
+
+  At 01:00, to the volume and, in production, to two other hosts. Archives
+  are kept for 7 days, 4 weeks and 6 months.
+
 Archives are encrypted with ``BORG_PASSPHRASE``. Keep a copy of it, and of
 ``.env``, somewhere safe: without the passphrase, the archives can't be read.
-Archives are kept for 7 days, 4 weeks and 6 months.
-
-The archives go to the ``borgmatic-repository`` volume, on the same disk as the
-mail. ``borgmatic-init`` backs up to it before the API starts and migrates the
-database, so every deploy has a backup to roll back to, even when the other
-repositories are unreachable.
-
-To also back up to other repositories, mount ``borgmatic/local.yaml`` and
-``borgmatic/offsite.yaml`` in ``/etc/borgmatic.d``, as ``compose.prod.yml``
-does, and set ``BORGMATIC_REPOSITORY_LOCAL`` and
-``BORGMATIC_REPOSITORY_OFFSITE``. The nightly backup creates their repositories
-if they're missing.
-
-Back up now, list the archives, or restore the database from the volume's
-latest archive:
-
-.. code-block:: text
-
-    docker compose exec borgmatic borgmatic create --stats
-    docker compose exec borgmatic borgmatic repo-list
-    docker compose exec borgmatic borgmatic restore --repository volume --archive latest
 
 .. _Borgmatic: https://torsion.org/borgmatic/
 .. _Borg: https://www.borgbackup.org/
