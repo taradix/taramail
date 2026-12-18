@@ -10,6 +10,7 @@ readme = "README.rst"
 requires-python = ">=3.15,<4.0"
 dependencies = [
     "aiodocker>=0.24.0,<1.0.0",
+    "aiohttp>=3.14.5,<4.0.0",
     "alembic>=1.14.1,<2.0.0",
     "attrs>=26.1.0,<26.2.0",
     "bcrypt>=5.1.0,<5.2.0",
@@ -18,7 +19,6 @@ dependencies = [
     "dnspython>=2.7.0,<3.0.0",
     "fastapi>=0.115.6,<1.0.0",
     "idna>=3.11,<4.0",
-    "ipaddress>=1.0.23,<2.0.0",
     "jinja2>=3.1.6,<4.0.0",
     "lookuper>=0.5.1,<1.0.0",
     "more-itertools>=11.2.0,<11.3.0",
@@ -34,6 +34,7 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.37,<3.0.0",
     "taralog>=1.0.0,<2.0.0",
     "taraqueue[redis]>=0.7.1,<1.0.0",
+    "urllib3>=2.8.0,<3.0.0",
     "uvicorn[standard]>=0.34.0,<1.0.0",
     "yarl>=1.18.3,<2.0.0",
 ]
@@ -53,7 +54,10 @@ test = [
 ]
 
 check = [
+    "deptry>=0.25.1,<1.0.0",
+    "import-linter>=2.18,<3.0.0",
     "ruff>=0.15.0,<1.0.0",
+    "taramail[test]",
 ]
 
 docs = [
@@ -93,6 +97,19 @@ Repository = "https://github.com/taradix/taramail"
 [build-system]
 requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
+
+[tool.deptry]
+exclude = ['\.venv']
+ignore = ["DEP002"]
+
+[tool.importlinter]
+root_package = "taramail"
+
+[[tool.importlinter.contracts]]
+name = "Production code doesn't import taramail.testing"
+type = "forbidden"
+source_modules = ["taramail"]
+forbidden_modules = ["taramail.testing"]
 
 [tool.ruff]
 target-version = "py313"

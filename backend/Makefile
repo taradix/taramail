@@ -23,6 +23,10 @@ check: $(VENV)
 	@uv lock --check
 	@echo "==> Linting Python code..."
 	@$(RUN) ruff check .
+	@echo "==> Checking Python dependencies..."
+	@$(RUN) deptry .
+	@echo "==> Checking Python imports..."
+	@$(RUN) lint-imports
 
 .PHONY: test
 test: $(VENV)
