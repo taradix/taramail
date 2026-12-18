@@ -21,7 +21,7 @@ jobs:
       - name: Set up Python environment
         uses: taradix/.github/actions/setup-uv-env@5ed121c5e156f1236979b95da5c325bda84d14cf # v4
         with:
-          extras: check
+          extras: check,test
           working-directory: backend
 
       - name: Run check target
