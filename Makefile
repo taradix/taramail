@@ -1,8 +1,5 @@
-ENV := .env
 SUBDIRS := backend
 TARGETS := setup check test coverage
-
--include $(ENV)
 
 .PHONY: $(TARGETS) $(SUBDIRS)
 $(TARGETS): $(SUBDIRS)
