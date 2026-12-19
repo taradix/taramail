@@ -59,8 +59,9 @@ And when:
 
 * **Every night**
 
-  At 01:00, to the volume and, in production, to two other hosts. Archives
-  are kept for 7 days, 4 weeks and 6 months.
+  At ``BORGMATIC_HOUR`` (01:00 by default) in ``TZ``, to the volume and, in
+  production, to two other hosts. Archives are kept for 7 days, 4 weeks and 6
+  months.
 
 Archives are encrypted with ``BORG_PASSPHRASE``. Keep a copy of it, and of
 ``.env``, somewhere safe: without the passphrase, the archives can't be read.
