@@ -469,6 +469,7 @@ services:
     depends_on:
       postfix:
         condition: service_healthy
+        restart: true
     volumes:
       - postfix-vol-1:/var/spool/postfix:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
