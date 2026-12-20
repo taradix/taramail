@@ -1,0 +1,13 @@
+# tarapulse re-fires these alerts, federated, as decided in its ADR 0002:
+# federation drops annotations, so their text goes in labels. The host label
+# only joins at federation, so the text can't name it.
+groups:
+- name: taramail
+  rules:
+  - alert: MailPostfixExporterDown
+    expr: postfix_up == 0
+    for: 10m
+    labels:
+      severity: warn
+      summary: "taramail's postfix exporter can't read {{ $labels.path }}"
+      description: "The postfix exporter has failed to read {{ $labels.path }} for 10m, so the mail metrics are stale. Restarting postfix-exporter reconnects it."

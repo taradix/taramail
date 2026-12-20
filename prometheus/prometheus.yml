@@ -165,3 +165,6 @@ scrape_configs:
     static_configs:
       - targets: ['taramail-rspamd:11334']
     metrics_path: '/metrics'
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
