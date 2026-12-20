@@ -1,19 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "github>taradix/.github"
   ],
   "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Update TARAMATIC_VERSION in the Makefile",
-      "managerFilePatterns": [
-        "/(^|/)Makefile$/"
-      ],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\S+_VERSION := (?<currentValue>\\S+)"
-      ]
-    },
     {
       "customType": "regex",
       "description": "Update GOSU_VERSION in Dockerfiles",
@@ -23,24 +13,6 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?( extractVersion=(?<extractVersion>\\S+))?\\s+ARG \\S+_VERSION=(?<currentValue>\\S+)"
       ]
-    }
-  ],
-  "git-submodules": {
-    "enabled": true
-  },
-  "lockFileMaintenance": {
-    "enabled": true
-  },
-  "automerge": true,
-  "automergeType": "pr",
-  "automergeStrategy": "squash",
-  "platformAutomerge": false,
-  "recreateWhen": "always",
-  "packageRules": [
-    {
-      "description": "The image's Python and the .python-version that uv and CI use move together.",
-      "matchDepNames": ["python"],
-      "groupName": "python"
     }
   ]
 }
