@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 from pytest_xdocker.compose import ComposeServer, PullPolicy
 from pytest_xdocker.docker import docker
+from pytest_xdocker.network import get_open_subnet
 from pytest_xdocker.retry import retry
 
 from taramail.http import HTTPSession
@@ -38,6 +39,9 @@ def env_vars():
         "OIDC_DISCOVERY_URL": "http://id.test.local/.well-known/openid-configuration",
         "OIDC_CLIENT_ID": "mail",
         "OIDC_CLIENT_SECRET": "test",
+        # Not persisted: the services write their addresses at each start. A
+        # subnet of its own, so the tests don't clash with other stacks.
+        "IPV4_NETWORK": str(get_open_subnet(network="taramail-dev_default").network_address).rsplit(".", 1)[0],
     }
 
 
