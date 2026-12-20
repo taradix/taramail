@@ -376,7 +376,7 @@ services:
       - certbot-certs:/etc/letsencrypt:ro
       - ./nginx/conf.d/:/etc/nginx/conf.d/:ro,z
       - ./nginx/docker-entrypoint.d/40-trusted-proxies.sh:/docker-entrypoint.d/40-trusted-proxies.sh:ro,z
-      - ./nginx/docker-entrypoint.d/50-reload-on-cert-change.sh:/docker-entrypoint.d/50-reload-on-cert-change.sh:ro,z
+      - ./taracert/reload-on-cert-change.sh:/docker-entrypoint.d/50-reload-on-cert-change.sh:ro,z
       - sogo-web-vol-1:/usr/lib/GNUstep/SOGo/
     environment:
       - NGINX_TRUSTED_PROXIES=${NGINX_TRUSTED_PROXIES:-}
