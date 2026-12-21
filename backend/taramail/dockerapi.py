@@ -50,7 +50,7 @@ class Dockerapi:
     project = field()
 
     @classmethod
-    def from_url(cls, url: str, project: str) -> "Dockerapi":
+    def from_url(cls, url: str, project: str) -> Dockerapi:
         docker = aiodocker.Docker(url=url)
         return cls(docker, project)
 

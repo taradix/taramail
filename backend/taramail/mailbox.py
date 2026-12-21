@@ -109,7 +109,7 @@ class MailboxCreate(BaseModel):
         return v.lstrip("<").rstrip(">")
 
     @model_validator(mode="after")
-    def validate_address(self) -> "MailboxCreate":
+    def validate_address(self) -> MailboxCreate:
         """Refuse addresses that the mailbox details would reject, before creating them."""
         address = join_email(self.local_part, self.domain)
         if not is_email(address):
