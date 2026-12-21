@@ -1,6 +1,6 @@
-# tarapulse re-fires these alerts, federated, as decided in its ADR 0002:
-# federation drops annotations, so their text goes in labels. The host label
-# only joins at federation, so the text can't name it.
+# tarapulse re-fires these alerts, federated, as decided in taradix/.github's
+# ADR 0003: federation drops annotations, so their text goes in labels. The
+# host label only joins at federation, so the text can't name it.
 groups:
 - name: taramail
   rules:

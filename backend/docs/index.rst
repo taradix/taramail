@@ -32,11 +32,3 @@ method, this part of the documentation is for you.
    :maxdepth: 3
 
    modules
-
-Additional Notes
-----------------
-
-.. toctree::
-   :maxdepth: 2
-
-   style_guide
