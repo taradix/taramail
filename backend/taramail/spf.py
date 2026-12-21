@@ -56,7 +56,7 @@ class DNSResolver(Resolver):
             return []
 
 
-def _parse_mechanism(mech: str, domain: str, spf: "SPFResolver") -> list[str]:
+def _parse_mechanism(mech: str, domain: str, spf: SPFResolver) -> list[str]:
     """Parse a single SPF mechanism and return resolved hosts."""
     cidr = None
     target_domain = domain

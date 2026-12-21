@@ -21,7 +21,7 @@ from taramail.registry import registry_load
 class Store(ABC):
 
     @classmethod
-    def from_url(cls, url: URL | str, registry=None) -> "Store":
+    def from_url(cls, url: URL | str, registry=None) -> Store:
         if registry is None:
             registry = registry_load("taramail_store")
         scheme = URL(url).scheme
@@ -72,16 +72,16 @@ class MemcachedStore(Store):
     client = field()
 
     @classmethod
-    def from_host(cls, host: str, port: int = 11211) -> "MemcachedStore":
+    def from_host(cls, host: str, port: int = 11211) -> MemcachedStore:
         server = f"{host}:{port}"
         return cls.from_server(server)
 
     @classmethod
-    def from_server(cls, server: str) -> "MemcachedStore":
+    def from_server(cls, server: str) -> MemcachedStore:
         return cls.from_servers([server])
 
     @classmethod
-    def from_servers(cls, servers: list[str]) -> "MemcachedStore":
+    def from_servers(cls, servers: list[str]) -> MemcachedStore:
         parsed = []
         for server in servers:
             host, port = server.rsplit(":", 1)
@@ -90,7 +90,7 @@ class MemcachedStore(Store):
         return cls(client)
 
     @classmethod
-    def from_url(cls, url: URL | str) -> "MemcachedStore":
+    def from_url(cls, url: URL | str) -> MemcachedStore:
         return cls.from_host(url.host, url.port)
 
     def get(self, key: str) -> str:
@@ -207,7 +207,7 @@ class MemoryStore(Store):
     records : dict[str, MemoryRecord] = field(factory=dict)
 
     @classmethod
-    def from_url(cls, url: URL | str) -> "MemoryStore":
+    def from_url(cls, url: URL | str) -> MemoryStore:
         return cls()
 
     def get(self, key: str) -> str:
@@ -321,14 +321,14 @@ class RedisStore(StrictRedis, Store):
     """Redis implementation of a store."""
 
     @classmethod
-    def from_env(cls, env=os.environ) -> "RedisStore":
+    def from_env(cls, env=os.environ) -> RedisStore:
         host = env.get("IPV4_NETWORK", "172.22.1") + ".249"
         port = 6379
         password = env.get("REDIS_PASSWORD")
         return cls.from_host(host, port, password=password)
 
     @classmethod
-    def from_host(cls, host: str, port: int = 6379, password: str | None = None) -> "RedisStore":
+    def from_host(cls, host: str, port: int = 6379, password: str | None = None) -> RedisStore:
         return cls(
             host=host,
             port=port,
@@ -338,7 +338,7 @@ class RedisStore(StrictRedis, Store):
         )
 
     @classmethod
-    def from_url(cls, url: URL | str) -> "RedisStore":
+    def from_url(cls, url: URL | str) -> RedisStore:
         url = URL(url)
         return cls.from_host(url.host, url.port, password=url.password)
 

@@ -16,7 +16,7 @@ class Exporter:
     port: int
 
     @classmethod
-    def from_service(cls, service: DockerContainer) -> "Exporter":
+    def from_service(cls, service: DockerContainer) -> Exporter:
         host = service.ip
         port = service.exposed_port
         return cls(host, port)
