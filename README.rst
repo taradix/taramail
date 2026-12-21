@@ -24,9 +24,3 @@ Deploy:
 .. code-block:: text
 
     make deploy
-
-
-Contributing
-------------
-
-See `how to contribute <https://github.com/taradix/.github/blob/main/docs/CONTRIBUTING.md>`_.
