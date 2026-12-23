@@ -392,7 +392,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   nginx-exporter:
-    image: nginx/nginx-prometheus-exporter:1.5.4
+    image: nginx/nginx-prometheus-exporter:1.5.5
     depends_on:
       nginx:
         condition: service_started
