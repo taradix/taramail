@@ -1,7 +1,10 @@
 """Integration tests for the Dovecot service."""
 
+import imaplib
 import socket
 import ssl
+
+import pytest
 
 from hamcrest import (
     assert_that,
@@ -20,6 +23,14 @@ def test_dovecot_auth(dovecot_service):
         s.connect((dovecot_service.ip, 10001))
         result = s.recv(7)
         assert result == b"VERSION"
+
+
+def test_dovecot_refuses_cleartext_login(dovecot_service):
+    """Dovecot should refuse a password sent without TLS from outside its network."""
+    client = imaplib.IMAP4(dovecot_service.ip, 143)
+    with pytest.raises(imaplib.IMAP4.error, match="PRIVACYREQUIRED"):
+        client.login("nobody@example.com", "wrong")
+    client.logout()
 
 
 def test_dovecot_stats(dovecot_exporter):
