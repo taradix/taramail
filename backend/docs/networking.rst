@@ -1,22 +1,21 @@
 Networking
 ==========
 
-Register Domain
----------------
+Forward these TCP ports from the router to the server:
 
-* https://my.ionos.com/domains
+* 25 for SMTP, from other mail servers
+* 465 and 587 for submission, from mail clients
+* 993 for IMAPS and 995 for POP3S
+* 80 and 443 for the web interface and its certificate, unless a reverse
+  proxy in front of the server already holds them
+* 4190 for ManageSieve, only for mail clients that edit filters themselves:
+  SOGo reaches it inside Docker
+* 10028 for the socketmap, only for a relay that looks up its relay domains
+  here, like taramx
 
-Modify DNS Settings
--------------------
+Leave 110 and 143 closed: they're the plaintext POP3 and IMAP.
 
-* Remove all records.
-* Create a CNAME with host name `_domainconnect` and value `_domainconnect.ionos.com`.
+Point the domain's ``MX`` record and the server's name at the server's public
+address. The taradix hosts are set up with the `taradix runbooks`_.
 
-Forward ports
--------------
-
-On the router, forward these ports to the server:
-
-* 22 for SSH
-* 80 for HTTP
-* 443 for HTTPS
+.. _taradix runbooks: https://github.com/taradix/.github/tree/main/docs/runbooks

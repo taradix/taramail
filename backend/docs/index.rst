@@ -17,7 +17,6 @@ Configuration
    :maxdepth: 3
 
    networking
-   github
    system
    services
    technologies
