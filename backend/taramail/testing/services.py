@@ -3,6 +3,7 @@
 import json
 import os
 from functools import partial
+from hashlib import sha256
 from subprocess import CalledProcessError
 from uuid import uuid4
 
@@ -16,12 +17,15 @@ from taramail.http import HTTPSession
 
 
 @pytest.fixture(scope="session")
-def env_vars():
+def env_vars(request):
     """Environment variables for the services.
 
     Static because they are persisted in volumes, e.g. mysql-vol-1.
     """
+    # A project per checkout, so test runs don't take over each other's containers.
+    project = f"taramail-test-{sha256(str(request.config.rootpath).encode()).hexdigest()[:8]}"
     return {
+        "COMPOSE_PROJECT_NAME": project,
         "DBDRIVER": "mysql",
         "DBNAME": "test",
         "DBUSER": "test",
@@ -41,7 +45,7 @@ def env_vars():
         "OIDC_CLIENT_SECRET": "test",
         # Not persisted: the services write their addresses at each start. A
         # subnet of its own, so the tests don't clash with other stacks.
-        "IPV4_NETWORK": str(get_open_subnet(network="taramail-dev_default").network_address).rsplit(".", 1)[0],
+        "IPV4_NETWORK": str(get_open_subnet(network=f"{project}_default").network_address).rsplit(".", 1)[0],
     }
 
 

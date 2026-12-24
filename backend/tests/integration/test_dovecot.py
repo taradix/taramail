@@ -5,7 +5,6 @@ import socket
 import ssl
 
 import pytest
-
 from hamcrest import (
     assert_that,
     equal_to,
