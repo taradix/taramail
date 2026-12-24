@@ -1,9 +1,5 @@
 # Production overrides of compose.yml: the project, its bridge, the fixed
 # addresses only production needs, and borgmatic's tararchive repositories.
-# The server's .env enables them for every docker compose command, make deploy
-# included:
-#
-#   COMPOSE_FILE=compose.yml:compose.prod.yml
 name: taramail
 
 services:
