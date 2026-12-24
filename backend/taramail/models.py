@@ -20,8 +20,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import (
+    DeclarativeBase,
     Mapped,
-    declarative_base,
     declarative_mixin,
     mapped_column,
 )
@@ -47,7 +47,9 @@ class ReprMixin:
         ]
         return f"<{self.__class__.__name__}({', '.join(attrs)})>"
 
-SQLModel = declarative_base(cls=ReprMixin)
+
+class SQLModel(ReprMixin, DeclarativeBase):
+    pass
 
 
 @compiles(DateTime, "sqlite")

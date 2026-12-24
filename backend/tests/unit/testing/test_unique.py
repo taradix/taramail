@@ -87,11 +87,11 @@ def test_unique_db_value_error(unique):
 @pytest.mark.parametrize(
     "model, matches",
     [
-        (DefaultTest, has_properties(value=is_(None))),
-        (ForeignKeyTest, has_properties(value=is_(None))),
+        (DefaultTest, has_properties(value=None)),
+        (ForeignKeyTest, has_properties(value=None)),
         (NotNullableTest, has_properties(value=is_(str))),
-        (NullableTest, has_properties(value=is_(None))),
-        (ServerDefaultTest, has_properties(value=is_(None))),
+        (NullableTest, has_properties(value=None)),
+        (ServerDefaultTest, has_properties(value=None)),
     ],
 )
 def test_unique_db_model(model, matches, unique):

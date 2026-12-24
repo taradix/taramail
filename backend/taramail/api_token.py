@@ -1,12 +1,14 @@
 """API token management."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from hashlib import sha256
 from secrets import token_urlsafe
+from typing import cast
 
 from attrs import define
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import delete, select
+from sqlalchemy import CursorResult, delete, select
 from sqlalchemy.exc import IntegrityError
 
 from taramail.db import DBSession
@@ -62,7 +64,7 @@ class ApiTokenManager:
 
     db: DBSession
 
-    def get_tokens(self) -> list[ApiTokenModel]:
+    def get_tokens(self) -> Sequence[ApiTokenModel]:
         return self.db.scalars(select(ApiTokenModel).order_by(ApiTokenModel.id)).all()
 
     def create_token(self, create: ApiTokenCreate) -> tuple[ApiTokenModel, str]:
@@ -82,7 +84,7 @@ class ApiTokenManager:
         return model, token
 
     def delete_token(self, token_id: int) -> None:
-        result = self.db.execute(delete(ApiTokenModel).where(ApiTokenModel.id == token_id))
+        result = cast(CursorResult, self.db.execute(delete(ApiTokenModel).where(ApiTokenModel.id == token_id)))
         if result.rowcount == 0:
             raise ApiTokenNotFoundError(f"Token {token_id} not found")
 

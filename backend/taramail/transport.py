@@ -2,12 +2,15 @@
 
 import logging
 import re
+from collections.abc import Sequence
 from ipaddress import ip_address
+from typing import cast
 
 import idna
 from attrs import define
 from pydantic import BaseModel
 from sqlalchemy import (
+    CursorResult,
     delete,
     select,
     update,
@@ -145,7 +148,7 @@ class TransportManager:
             active=model.active,
         )
 
-    def get_transports(self) -> list[TransportsModel]:
+    def get_transports(self) -> Sequence[TransportsModel]:
         return self.db.scalars(
             select(TransportsModel)
         ).all()
@@ -241,10 +244,10 @@ class TransportManager:
         return model
 
     def delete_transport(self, transport_id: int) -> None:
-        result = self.db.execute(
+        result = cast(CursorResult, self.db.execute(
             delete(TransportsModel)
             .where(TransportsModel.id == transport_id)
-        )
+        ))
         if result.rowcount == 0:
             raise TransportNotFoundError(f"Transport {transport_id} not found")
 

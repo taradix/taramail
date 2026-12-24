@@ -1,10 +1,13 @@
 """Relay host management."""
 
 import logging
+from collections.abc import Sequence
+from typing import cast
 
 from attrs import define
 from pydantic import BaseModel
 from sqlalchemy import (
+    CursorResult,
     delete,
     select,
     update,
@@ -107,7 +110,7 @@ class RelayHostManager:
             used_by_mailboxes=used_by_mailboxes,
         )
 
-    def get_relayhosts(self) -> list[RelayHostsModel]:
+    def get_relayhosts(self) -> Sequence[RelayHostsModel]:
         return self.db.scalars(
             select(RelayHostsModel)
         ).all()
@@ -158,10 +161,10 @@ class RelayHostManager:
         return model
 
     def delete_relayhost(self, relayhost_id: int) -> None:
-        result = self.db.execute(
+        result = cast(CursorResult, self.db.execute(
             delete(RelayHostsModel)
             .where(RelayHostsModel.id == relayhost_id)
-        )
+        ))
         if result.rowcount == 0:
             raise RelayHostNotFoundError(f"Relay host {relayhost_id} not found")
 
