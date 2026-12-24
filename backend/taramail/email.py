@@ -25,7 +25,8 @@ def split_email(email: str) -> tuple[str, str]:
     if not is_email(email):
         raise InvalidEmail(f"Invalid email: {email}")
 
-    return email.split("@")
+    local, domain = email.rsplit("@", 1)
+    return local, domain
 
 
 def join_email(local_part: str, domain: str) -> str:

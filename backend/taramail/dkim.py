@@ -1,4 +1,6 @@
 import base64
+import binascii
+from contextlib import suppress
 from typing import Annotated
 
 from attrs import define
@@ -110,7 +112,7 @@ class DKIMManager:
 
         try:
             privkey_bytes = base64.b64decode(from_domain_dkim.privkey)
-        except (base64.binascii.Error, ValueError) as e:
+        except (binascii.Error, ValueError) as e:
             raise DKIMError(f"Invalid DKIM private key format: {e}") from e
 
         # Copy DKIM data
@@ -135,24 +137,25 @@ class DKIMManager:
 
     def _detect_key_length(self, pubkey: str) -> str:
         """Detect key length from base64-encoded public key size."""
-        try:
+        with suppress(Exception):
             key = serialization.load_pem_public_key(
                 pubkey.encode(),
                 backend=default_backend()
             )
-            return str(key.key_size)
-        except Exception:
-            # Fallback to length estimation
-            for threshold, size in [
-                (391, "1024"),
-                (564, "2048"),
-                (736, "3072"),
-                (1416, "4096"),
-            ]:
-                if len(pubkey) < threshold:
-                    return size
+            if isinstance(key, rsa.RSAPublicKey):
+                return str(key.key_size)
 
-            return ">= 8192"
+        # Fallback to length estimation
+        for threshold, size in [
+            (391, "1024"),
+            (564, "2048"),
+            (736, "3072"),
+            (1416, "4096"),
+        ]:
+            if len(pubkey) < threshold:
+                return size
+
+        return ">= 8192"
 
     def _generate_dkim_keypair(self, key_size: int) -> dict:
         """Generate a DKIM key pair with the specified key size."""
