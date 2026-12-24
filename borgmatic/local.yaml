@@ -1,5 +1,0 @@
-<<: !include /etc/borgmatic/config.yaml
-
-repositories: !retain
-  - path: ${BORGMATIC_REPOSITORY_LOCAL}
-    label: local

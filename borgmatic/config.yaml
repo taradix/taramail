@@ -1,3 +1,5 @@
+<<: !include /etc/taradix/borgmatic/defaults.yaml
+
 source_directories:
   - /backup/rspamd-custom
   - /backup/crypt
@@ -13,18 +15,3 @@ mariadb_databases:
     hostname: mysql
     username: root
     password: ${DBROOT}
-
-# Rides out a restart of the borg-server, as when its host deploys, waiting 30s, 60s, then 90s.
-retries: 3
-retry_wait: 30
-
-archive_name_format: "{now:%Y-%m-%dT%H:%M:%S.%f}"
-keep_daily: 7
-keep_weekly: 4
-keep_monthly: 6
-
-checks:
-  - name: repository
-    frequency: 1 month
-  - name: archives
-    frequency: 1 month

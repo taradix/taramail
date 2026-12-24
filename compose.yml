@@ -78,18 +78,17 @@ services:
   borgmatic:
     environment:
       - CRON=0 ${BORGMATIC_HOUR:-1} * * *
-      - CRON_COMMAND=borgmatic-start repo-create --encryption repokey-blake2 --make-parent-dirs 2>&1; borgmatic-start --stats -v 0 2>&1
     entrypoint: [ /init ]
     restart: always
     extends: borgmatic-init
 
   borgmatic-init:
-    image: ghcr.io/borgmatic-collective/borgmatic:2.2.3@sha256:706e759901ffe740e374ebc5d5cc9fcb6629e63b56cc845ad88097c45e00ee1e
+    image: ghcr.io/taradix/borgmatic:main@sha256:7fc76867dcfc50474c1f8780e010a7e453f0ce648ba7e697d9379ef6ad4c001d
     depends_on:
       mysql:
         condition: service_healthy
     volumes:
-      - ./borgmatic:/etc/borgmatic:ro
+      - ./borgmatic/config.yaml:/etc/borgmatic/config.yaml:ro
       - ./rspamd/custom:/backup/rspamd-custom:ro
       - crypt-vol-1:/backup/crypt:ro
       - redis-vol-1:/backup/redis:ro
@@ -103,16 +102,7 @@ services:
       - DBNAME=${DBNAME}
       - DBROOT=${DBROOT}
       - TZ=${TZ:-UTC}
-    entrypoint:
-      - sh
-      - -ec
-      - |
-        if [ -z "$$BORG_PASSPHRASE" ]; then
-          echo "BORG_PASSPHRASE is empty, so no repository is created" >&2
-          exit 1
-        fi
-        borgmatic --config /etc/borgmatic/config.yaml repo-create --encryption repokey-blake2
-        borgmatic --config /etc/borgmatic/config.yaml create
+    entrypoint: [ borgmatic-init ]
     restart: "no"
 
   clamd:

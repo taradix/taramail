@@ -13,8 +13,6 @@ services:
 
   borgmatic-init:
     volumes:
-      - ./borgmatic/local.yaml:/etc/borgmatic.d/local.yaml:ro
-      - ./borgmatic/offsite.yaml:/etc/borgmatic.d/offsite.yaml:ro
       - /srv/tararchive/borgmatic/ssh:/root/.ssh:ro
     environment:
       - BORG_PASSPHRASE=${BORG_PASSPHRASE:?}
