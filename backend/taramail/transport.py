@@ -3,11 +3,13 @@
 import logging
 import re
 from ipaddress import ip_address
+from typing import cast
 
 import idna
 from attrs import define
 from pydantic import BaseModel
 from sqlalchemy import (
+    CursorResult,
     delete,
     select,
     update,
@@ -146,9 +148,9 @@ class TransportManager:
         )
 
     def get_transports(self) -> list[TransportsModel]:
-        return self.db.scalars(
+        return list(self.db.scalars(
             select(TransportsModel)
-        ).all()
+        ).all())
 
     def create_transport(self, transport_create: TransportCreate) -> TransportsModel:
         nexthop = _normalize_nexthop(transport_create.nexthop)
@@ -241,10 +243,10 @@ class TransportManager:
         return model
 
     def delete_transport(self, transport_id: int) -> None:
-        result = self.db.execute(
+        result = cast(CursorResult, self.db.execute(
             delete(TransportsModel)
             .where(TransportsModel.id == transport_id)
-        )
+        ))
         if result.rowcount == 0:
             raise TransportNotFoundError(f"Transport {transport_id} not found")
 

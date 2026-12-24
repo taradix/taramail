@@ -110,10 +110,7 @@ class AliasUpdate(AliasGoto):
 class AliasManager:
 
     db: DBSession
-    domain_manager: DomainManager = field(default=Factory(
-        lambda self: DomainManager(self.db, None),
-        takes_self=True,
-    ))
+    domain_manager: DomainManager
     sogo: Sogo = field(default=Factory(lambda self: Sogo(self.db), takes_self=True))
 
     def get_alias(self, address: EmailStr) -> AliasModel:
@@ -149,13 +146,13 @@ class AliasManager:
         )
 
     def get_aliases(self, domain: DomainStr) -> list[AliasModel]:
-        return self.db.scalars(
+        return list(self.db.scalars(
             select(AliasModel)
             .where(
                 AliasModel.domain == domain,
                 AliasModel.address != AliasModel.goto,
             )
-        ).all()
+        ).all())
 
     def create_alias(self, alias_create: AliasCreate) -> AliasModel:
         # Validate address and goto.

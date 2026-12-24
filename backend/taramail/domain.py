@@ -198,10 +198,10 @@ class DomainManager:
         )
 
     def get_domains(self) -> list[DomainModel]:
-        return self.db.scalars(
+        return list(self.db.scalars(
             select(DomainModel)
             .where(DomainModel.active == 1)
-        ).all()
+        ).all())
 
     def create_domain(self, domain_create: DomainCreate) -> DomainModel:
         model = DomainModel(
@@ -233,7 +233,7 @@ class DomainManager:
             )
         )
 
-        self.store.hset("DOMAIN_MAP", model.domain, 1)
+        self.store.hset("DOMAIN_MAP", model.domain, "1")
 
         dkim_create = DKIMCreate(
             domain=model.domain,

@@ -241,10 +241,10 @@ class MailboxManager:
         )
 
     def get_mailboxes(self) -> list[MailboxModel]:
-        return self.db.scalars(
+        return list(self.db.scalars(
             select(MailboxModel)
             .where(MailboxModel.active == 1)
-        ).all()
+        ).all())
 
     def create_mailbox(self, mailbox_create: MailboxCreate) -> MailboxModel:
         username = join_email(mailbox_create.local_part, mailbox_create.domain)
@@ -439,7 +439,7 @@ class MailboxManager:
 
     def _get_identity_link(self, username: EmailStr) -> IdentityLink | None:
         link = self.db.get(IdentityLinkModel, username)
-        return link and IdentityLink(issuer=link.issuer, subject=link.subject)
+        return IdentityLink(issuer=link.issuer, subject=link.subject) if link else None
 
     def _update_identity_link(self, username: EmailStr, mailbox_update: MailboxUpdate) -> None:
         """Link the mailbox to the account of the update, or unlink it with None."""
@@ -543,7 +543,7 @@ class MailboxManager:
             .union(select(AliasDomainModel.alias_domain))
         ).all())
 
-    def _get_hashed_password(self, password1: str, password2: str) -> str:
+    def _get_hashed_password(self, password1: str, password2: str | None) -> str:
         password_policy = self.password_policy_manager.get_policy()
         password_policy.validate_passwords(password1, password2)
         return hash_password(password1)

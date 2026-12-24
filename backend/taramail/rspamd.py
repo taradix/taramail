@@ -131,10 +131,10 @@ class RspamdSettings:
         return "(" + "|".join(re.escape(d) for d in allowed) + ")" if allowed else "()"
 
     def get_internal_aliases(self) -> list[str]:
-        return self.db.scalars(
+        return list(self.db.scalars(
             select(AliasModel.address)
             .where(AliasModel.active == 1, AliasModel.internal == 1)
-        ).all()
+        ).all())
 
     def get_sogo_wl(self) -> dict[str, list[str]]:
         """Whitelist emails from SOGo quick contacts, grouped by user."""
