@@ -2,6 +2,7 @@
 
 import re
 from collections import defaultdict
+from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -130,11 +131,11 @@ class RspamdSettings:
         allowed = sorted(set(active_domains) | alias_domains | targets)
         return "(" + "|".join(re.escape(d) for d in allowed) + ")" if allowed else "()"
 
-    def get_internal_aliases(self) -> list[str]:
-        return list(self.db.scalars(
+    def get_internal_aliases(self) -> Sequence[str]:
+        return self.db.scalars(
             select(AliasModel.address)
             .where(AliasModel.active == 1, AliasModel.internal == 1)
-        ).all())
+        ).all()
 
     def get_sogo_wl(self) -> dict[str, list[str]]:
         """Whitelist emails from SOGo quick contacts, grouped by user."""

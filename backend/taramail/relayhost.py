@@ -1,6 +1,7 @@
 """Relay host management."""
 
 import logging
+from collections.abc import Sequence
 from typing import cast
 
 from attrs import define
@@ -109,10 +110,10 @@ class RelayHostManager:
             used_by_mailboxes=used_by_mailboxes,
         )
 
-    def get_relayhosts(self) -> list[RelayHostsModel]:
-        return list(self.db.scalars(
+    def get_relayhosts(self) -> Sequence[RelayHostsModel]:
+        return self.db.scalars(
             select(RelayHostsModel)
-        ).all())
+        ).all()
 
     def create_relayhost(self, relayhost_create: RelayHostCreate) -> RelayHostsModel:
         hostname = relayhost_create.hostname.strip()

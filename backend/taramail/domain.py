@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Sequence
 from contextlib import suppress
 
 from attrs import (
@@ -197,11 +198,11 @@ class DomainManager:
             aliases_left=aliases_left,
         )
 
-    def get_domains(self) -> list[DomainModel]:
-        return list(self.db.scalars(
+    def get_domains(self) -> Sequence[DomainModel]:
+        return self.db.scalars(
             select(DomainModel)
             .where(DomainModel.active == 1)
-        ).all())
+        ).all()
 
     def create_domain(self, domain_create: DomainCreate) -> DomainModel:
         model = DomainModel(

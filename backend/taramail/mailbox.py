@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 from datetime import datetime as dt
 
 from attrs import Factory, define, field
@@ -240,11 +241,11 @@ class MailboxManager:
             identity_link=self._get_identity_link(username),
         )
 
-    def get_mailboxes(self) -> list[MailboxModel]:
-        return list(self.db.scalars(
+    def get_mailboxes(self) -> Sequence[MailboxModel]:
+        return self.db.scalars(
             select(MailboxModel)
             .where(MailboxModel.active == 1)
-        ).all())
+        ).all()
 
     def create_mailbox(self, mailbox_create: MailboxCreate) -> MailboxModel:
         username = join_email(mailbox_create.local_part, mailbox_create.domain)

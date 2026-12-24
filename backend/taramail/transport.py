@@ -2,6 +2,7 @@
 
 import logging
 import re
+from collections.abc import Sequence
 from ipaddress import ip_address
 from typing import cast
 
@@ -147,10 +148,10 @@ class TransportManager:
             active=model.active,
         )
 
-    def get_transports(self) -> list[TransportsModel]:
-        return list(self.db.scalars(
+    def get_transports(self) -> Sequence[TransportsModel]:
+        return self.db.scalars(
             select(TransportsModel)
-        ).all())
+        ).all()
 
     def create_transport(self, transport_create: TransportCreate) -> TransportsModel:
         nexthop = _normalize_nexthop(transport_create.nexthop)

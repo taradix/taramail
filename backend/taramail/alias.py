@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from attrs import (
     Factory,
     define,
@@ -145,14 +147,14 @@ class AliasManager:
             in_primary_domain=in_primary_domain,
         )
 
-    def get_aliases(self, domain: DomainStr) -> list[AliasModel]:
-        return list(self.db.scalars(
+    def get_aliases(self, domain: DomainStr) -> Sequence[AliasModel]:
+        return self.db.scalars(
             select(AliasModel)
             .where(
                 AliasModel.domain == domain,
                 AliasModel.address != AliasModel.goto,
             )
-        ).all())
+        ).all()
 
     def create_alias(self, alias_create: AliasCreate) -> AliasModel:
         # Validate address and goto.
