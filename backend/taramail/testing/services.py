@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 from functools import partial
 from subprocess import CalledProcessError
 from uuid import uuid4
@@ -17,15 +16,14 @@ from taramail.http import HTTPSession
 
 
 @pytest.fixture(scope="session")
-def env_vars(request):
+def env_vars(compose_project_name):
     """Environment variables for the services.
 
     Static because they are persisted in volumes, e.g. mysql-vol-1.
     """
-    # A project per checkout, so test runs don't take over each other's containers.
-    project = re.sub(r"[^a-z0-9_-]", "-", request.config.rootpath.parent.name.lower()) + "-test"
+    subnet = get_open_subnet(network=f"{compose_project_name}_default")
     return {
-        "COMPOSE_PROJECT_NAME": project,
+        "COMPOSE_PROJECT_NAME": compose_project_name,
         "DBDRIVER": "mysql",
         "DBNAME": "test",
         "DBUSER": "test",
@@ -45,7 +43,7 @@ def env_vars(request):
         "OIDC_CLIENT_SECRET": "test",
         # Not persisted: the services write their addresses at each start. A
         # subnet of its own, so the tests don't clash with other stacks.
-        "IPV4_NETWORK": str(get_open_subnet(network=f"{project}_default").network_address).rsplit(".", 1)[0],
+        "IPV4_NETWORK": str(subnet.network_address).rsplit(".", 1)[0],
     }
 
 
