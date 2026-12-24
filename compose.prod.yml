@@ -1,5 +1,6 @@
-# Production overrides of compose.yml: the project, its bridge, the fixed
-# addresses only production needs, and borgmatic's tararchive repositories.
+# Production overrides of compose.yml: the project, its bridge, the ports it
+# publishes on the host, the fixed addresses only production needs, and
+# borgmatic's tararchive repositories.
 name: taramail
 
 services:
@@ -21,10 +22,29 @@ services:
       - BORGMATIC_REPOSITORY_LOCAL=${BORGMATIC_REPOSITORY_LOCAL:?}
       - BORGMATIC_REPOSITORY_OFFSITE=${BORGMATIC_REPOSITORY_OFFSITE:?}
 
+  dovecot:
+    ports:
+      - '${DOVEADM_PORT:-127.0.0.1:19991}:12345'
+      - '${IMAP_PORT:-143}:143'
+      - '${IMAPS_PORT:-993}:993'
+      - '${POP_PORT:-110}:110'
+      - '${POPS_PORT:-995}:995'
+      - '${SIEVE_PORT:-4190}:4190'
+
   nginx:
     networks:
       default:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.240
+
+  postfix:
+    ports:
+      - '${SMTP_PORT:-25}:25'
+      - '${SMTPS_PORT:-465}:465'
+      - '${SUBMISSION_PORT:-587}:587'
+
+  socketmap:
+    ports:
+      - '${SOCKETMAP_BIND:-}:${SOCKETMAP_PORT:-10028}:10028'
 
 networks:
   default:
