@@ -2,8 +2,8 @@
 
 import json
 import os
+import re
 from functools import partial
-from hashlib import sha256
 from subprocess import CalledProcessError
 from uuid import uuid4
 
@@ -23,7 +23,7 @@ def env_vars(request):
     Static because they are persisted in volumes, e.g. mysql-vol-1.
     """
     # A project per checkout, so test runs don't take over each other's containers.
-    project = f"taramail-test-{sha256(str(request.config.rootpath).encode()).hexdigest()[:8]}"
+    project = re.sub(r"[^a-z0-9_-]", "-", request.config.rootpath.parent.name.lower()) + "-test"
     return {
         "COMPOSE_PROJECT_NAME": project,
         "DBDRIVER": "mysql",
