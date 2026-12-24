@@ -135,7 +135,7 @@ def require_admin(
     try:
         with db_transaction(auth.tokens.db):
             # For the audit log of the API.
-            request.state.admin = auth.authenticate(credentials and credentials.credentials, request.method, client_host)
+            request.state.admin = auth.authenticate(credentials.credentials if credentials else None, request.method, client_host)
     except AdminAuthError as e:
         raise HTTPException(401, str(e), headers={"WWW-Authenticate": "Bearer"}) from None
     except AdminDeniedError as e:

@@ -125,7 +125,7 @@ class SSOManager:
 
     def _load_session(self, session_id: str) -> dict | None:
         data = self.store.get(f"sso:session:{session_id}")
-        return data and json.loads(data)
+        return json.loads(data) if data else None
 
     def _save_session(self, session_id: str, session: dict, tokens: dict) -> None:
         """Save the session with its new tokens; a refresh may keep the previous ones."""
