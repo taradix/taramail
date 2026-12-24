@@ -20,7 +20,7 @@ class AdminDeniedError(Exception):
 
 def _is_loopback(host: str | None) -> bool:
     try:
-        return ip_address(host).is_loopback
+        return host is not None and ip_address(host).is_loopback
     except ValueError:
         return False
 
@@ -71,6 +71,8 @@ class AdminAuth:
             raise AdminAuthError("Invalid token")
 
         name = claims.get("preferred_username") or claims.get("sub")
+        if not name:
+            raise AdminAuthError("Invalid token")
         groups = claims.get(self.groups_claim) or []
         if isinstance(groups, str):
             groups = [groups]

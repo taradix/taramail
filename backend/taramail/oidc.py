@@ -114,6 +114,8 @@ class OIDCClient:
 
 
 def _error_code(e: Exception) -> str | None:
+    if not isinstance(e, requests.RequestException) or e.response is None:
+        return None
     try:
         return e.response.json().get("error")
     except (AttributeError, ValueError):
