@@ -29,7 +29,7 @@ class Store(ABC):
         return storage_cls.from_url(url)
 
     @abstractmethod
-    def get(self, key: str) -> str:
+    def get(self, key: str) -> str | None:
         """Get the value of key."""
 
     @abstractmethod
@@ -90,10 +90,11 @@ class MemcachedStore(Store):
         return cls(client)
 
     @classmethod
-    def from_url(cls, url: URL | str) -> MemcachedStore:
-        return cls.from_host(url.host, url.port)
+    def from_url(cls, url: URL | str, registry=None) -> MemcachedStore:
+        url = URL(url)
+        return cls.from_host(url.host or "localhost", url.port or 11211)
 
-    def get(self, key: str) -> str:
+    def get(self, key: str) -> str | None:
         """See `Store.get`."""
         value = self.client.get(key)
         if value is None:
@@ -195,9 +196,6 @@ class MemoryRecord:
     def expired(self):
         return self.expires < time()
 
-    @property
-    def is_dict(self):
-        return isinstance(self.data, dict)
 
 
 @define(frozen=True)
@@ -207,10 +205,10 @@ class MemoryStore(Store):
     records : dict[str, MemoryRecord] = field(factory=dict)
 
     @classmethod
-    def from_url(cls, url: URL | str) -> MemoryStore:
+    def from_url(cls, url: URL | str, registry=None) -> MemoryStore:
         return cls()
 
-    def get(self, key: str) -> str:
+    def get(self, key: str) -> str | None:
         """See `Store.get`."""
         try:
             record = self.records[key]
@@ -221,7 +219,7 @@ class MemoryStore(Store):
             self.delete(key)
             return None
 
-        if record.is_dict:
+        if isinstance(record.data, dict):
             raise TypeError("Wrong type")
 
         return record.data
@@ -253,7 +251,7 @@ class MemoryStore(Store):
             self.delete(key)
             return None
 
-        if not record.is_dict:
+        if not isinstance(record.data, dict):
             raise TypeError("Wrong type")
 
         return record.data.get(field)
@@ -269,7 +267,7 @@ class MemoryStore(Store):
             self.delete(key)
             return {}
 
-        if not record.is_dict:
+        if not isinstance(record.data, dict):
             raise TypeError("Wrong type")
 
         return record.data
@@ -277,6 +275,9 @@ class MemoryStore(Store):
     def hset(self, key: str, field: str, value: str, ttl: int | None = None) -> int:  # F402
         """See `Store.hset`."""
         record = self.records.setdefault(key, MemoryRecord.from_ttl({}, ttl))
+        if not isinstance(record.data, dict):
+            raise TypeError("Wrong type")
+
         count = 0 if field in record.data else 1
         record.data[field] = str(value)
         return count
@@ -317,7 +318,8 @@ def wrap_response_error(func):
     return wrapper
 
 
-class RedisStore(StrictRedis, Store):
+# StrictRedis and Store both define set, flushall, hset and from_url, with different signatures.
+class RedisStore(StrictRedis, Store):  # type: ignore[misc]
     """Redis implementation of a store."""
 
     @classmethod
@@ -338,11 +340,11 @@ class RedisStore(StrictRedis, Store):
         )
 
     @classmethod
-    def from_url(cls, url: URL | str) -> RedisStore:
+    def from_url(cls, url: URL | str, registry=None) -> RedisStore:  # type: ignore[override]
         url = URL(url)
-        return cls.from_host(url.host, url.port, password=url.password)
+        return cls.from_host(url.host or "localhost", url.port or 6379, password=url.password)
 
-    def hset(self, key: str, field: str, value: str, ttl: int | None = None) -> int:  # F402
+    def hset(self, key: str, field: str, value: str, ttl: int | None = None) -> int:  # type: ignore[override]  # F402
         """See `Store.hset`."""
         ret = self._hset(key, field, value)
         if ttl is not None:

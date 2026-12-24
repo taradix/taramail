@@ -28,10 +28,12 @@ from taralog import (
     LoggerLevelAction,
     setup_logger,
 )
+from taraqueue import Queue
 from taraqueue.redis import RedisQueue
 
 from taramail.store import (
     RedisStore,
+    Store,
 )
 
 logger = logging.getLogger(__name__)
@@ -483,16 +485,16 @@ class NetfilterTables:
 @define
 class Netfilter:
 
-    store = field()
-    ipv4_tables = field()
-    ipv6_tables = field()
-    bans = field(factory=dict)
-    banned = field(factory=dict)
-    blacklist = field(factory=set)
-    whitelist = field(factory=set)
+    store: Store
+    ipv4_tables: NetfilterTables
+    ipv6_tables: NetfilterTables
+    bans: dict[str, dict[str, float]] = field(factory=dict)
+    banned: dict[str, float] = field(factory=dict)
+    blacklist: set[str] = field(factory=set)
+    whitelist: set[str] = field(factory=set)
     # Trusted relays from EXTERNAL_RELAY_IPS, never banned in addition to F2B_WHITELIST.
-    static_whitelist = field(factory=set)
-    lock = field(factory=asyncio.Lock)
+    static_whitelist: set[str] = field(factory=set)
+    lock: asyncio.Lock = field(factory=asyncio.Lock)
 
     @classmethod
     def from_env(cls, env=os.environ):
@@ -820,12 +822,12 @@ class ContainerLogs:
 @define
 class NetfilterService:
 
-    netfilter = field()
-    queue = field()
-    logs = field(factory=list)
-    stop_event = field(factory=asyncio.Event)
-    exit_code = field(default=0)
-    clear_before_exit = field(default=False)
+    netfilter: Netfilter
+    queue: Queue
+    logs: list[ContainerLogs] = field(factory=list)
+    stop_event: asyncio.Event = field(factory=asyncio.Event)
+    exit_code: int = 0
+    clear_before_exit: bool = False
 
     @classmethod
     def from_env(cls, netfilter: Netfilter, env=os.environ):
