@@ -4,6 +4,7 @@ import os
 from contextlib import asynccontextmanager
 
 import aiodocker
+from aiodocker.containers import DockerContainer
 from attrs import define, field
 from fastapi import (
     FastAPI,
@@ -31,8 +32,8 @@ class DockerapiNotFoundError(DockerapiError):
 @define(frozen=True)
 class DockerapiService:
 
-    name = field()
-    containers = field(factory=list)
+    name: str
+    containers: list[DockerContainer] = field(factory=list)
 
     ALLOWED_ACTIONS = frozenset({"show", "restart"})
 
@@ -88,14 +89,14 @@ class Dockerapi:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.dockerapi = Dockerapi.from_url(
+    app.state.dockerapi = Dockerapi.from_url(
         "unix:///var/run/docker.sock",
         os.environ["COMPOSE_PROJECT_NAME"],
     )
 
     yield
 
-    await app.dockerapi.close()
+    await app.state.dockerapi.close()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -108,14 +109,14 @@ async def get_services():
             "name": s.name,
             "containers": [c.id for c in s.containers],
         }
-        for s in await app.dockerapi.get_services()
+        for s in await app.state.dockerapi.get_services()
     ]
     return JSONResponse(services)
 
 
 @app.get("/services/{name}")
 async def get_service(name: str):
-    service = await app.dockerapi.get_service(name)
+    service = await app.state.dockerapi.get_service(name)
 
     return JSONResponse({
         "name": service.name,
@@ -125,7 +126,7 @@ async def get_service(name: str):
 
 @app.post("/services/{name}/{action}")
 async def post_service_action(name: str, action: str):
-    service = await app.dockerapi.get_service(name)
+    service = await app.state.dockerapi.get_service(name)
     await service.call(action)
 
     return JSONResponse({"message": "action completed successfully"})
