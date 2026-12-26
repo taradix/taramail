@@ -88,9 +88,8 @@ class DualForeignKeysTest(SQLModel):
 
     value = relationship("DualKeysTest", foreign_keys=[test_id1, test_id2])
 
-    __table_args__: tuple = (
+    __table_args__ = (
         ForeignKeyConstraint([test_id1, test_id2], [DualKeysTest.test_id1, DualKeysTest.test_id2]),
-        {},
     )
 
 
