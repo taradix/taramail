@@ -1,6 +1,7 @@
 """Database views."""
 
 from sqlalchemy import select
+from sqlalchemy.orm import Mapped
 from sqlalchemy.sql import func
 from sqlalchemy_utils.view import (
     CreateView,
@@ -71,6 +72,9 @@ class GroupedMailAliasesView(SQLViewMixin, SQLModel):
         .group_by(_base.c.username)
     )
 
+    username: Mapped[str]
+    aliases: Mapped[str]
+
     __table__ = create_view(
         "grouped_mail_aliases",
         selectable,
@@ -101,6 +105,9 @@ class GroupedDomainAliasAddressView(SQLViewMixin, SQLModel):
         )
         .group_by(MailboxModel.username)
     )
+
+    username: Mapped[str]
+    ad_alias: Mapped[str]
 
     __table__ = create_view(
         "grouped_domain_alias_address",
@@ -156,6 +163,9 @@ class GroupedSenderAclExternalView(SQLViewMixin, SQLModel):
         )
         .group_by(SenderAclModel.logged_in_as)
     )
+
+    username: Mapped[str]
+    send_as_acl: Mapped[str]
 
     __table__ = create_view(
         "grouped_sender_acl_external",

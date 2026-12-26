@@ -24,7 +24,7 @@ class PasswordPolicy(BaseModel):
     numbers: bool = True
     lowerupper: bool = True
 
-    def validate_passwords(self, password1: str, password2: str) -> None:
+    def validate_passwords(self, password1: str, password2: str | None) -> None:
         """Validate that two passwords are the same and respect the policy."""
         if password1 != password2:
             raise PasswordValidationError("Passwords do not match")

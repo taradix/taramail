@@ -163,6 +163,7 @@ taramail.models module
    :members:
    :show-inheritance:
    :undoc-members:
+   :exclude-members: metadata
 
 taramail.netfilter module
 -------------------------

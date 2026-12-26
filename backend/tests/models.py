@@ -90,7 +90,6 @@ class DualForeignKeysTest(SQLModel):
 
     __table_args__ = (
         ForeignKeyConstraint([test_id1, test_id2], [DualKeysTest.test_id1, DualKeysTest.test_id2]),
-        {},
     )
 
 

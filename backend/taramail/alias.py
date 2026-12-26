@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from attrs import (
     Factory,
     define,
@@ -110,10 +112,7 @@ class AliasUpdate(AliasGoto):
 class AliasManager:
 
     db: DBSession
-    domain_manager: DomainManager = field(default=Factory(
-        lambda self: DomainManager(self.db, None),
-        takes_self=True,
-    ))
+    domain_manager: DomainManager
     sogo: Sogo = field(default=Factory(lambda self: Sogo(self.db), takes_self=True))
 
     def get_alias(self, address: EmailStr) -> AliasModel:
@@ -148,7 +147,7 @@ class AliasManager:
             in_primary_domain=in_primary_domain,
         )
 
-    def get_aliases(self, domain: DomainStr) -> list[AliasModel]:
+    def get_aliases(self, domain: DomainStr) -> Sequence[AliasModel]:
         return self.db.scalars(
             select(AliasModel)
             .where(

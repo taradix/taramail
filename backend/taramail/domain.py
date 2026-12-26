@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Sequence
 from contextlib import suppress
 
 from attrs import (
@@ -197,7 +198,7 @@ class DomainManager:
             aliases_left=aliases_left,
         )
 
-    def get_domains(self) -> list[DomainModel]:
+    def get_domains(self) -> Sequence[DomainModel]:
         return self.db.scalars(
             select(DomainModel)
             .where(DomainModel.active == 1)
@@ -233,7 +234,7 @@ class DomainManager:
             )
         )
 
-        self.store.hset("DOMAIN_MAP", model.domain, 1)
+        self.store.hset("DOMAIN_MAP", model.domain, "1")
 
         dkim_create = DKIMCreate(
             domain=model.domain,
