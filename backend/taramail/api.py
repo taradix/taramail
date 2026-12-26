@@ -61,6 +61,7 @@ from taramail.api_token import (
 )
 from taramail.audit import log_audit
 from taramail.auth import (
+    AuthBackend,
     AuthContext,
     AuthDeniedError,
     AuthMailboxBackend,
@@ -184,7 +185,7 @@ def get_alias_manager(db: DbDep, domain_manager: DomainManagerDep, sogo: SogoDep
 AliasManagerDep = Annotated[AliasManager, Depends(get_alias_manager)]
 
 def get_auth_manager(db: DbDep):
-    backends = [
+    backends: list[AuthBackend] = [
         AuthMailboxBackend(db)
     ]
     return AuthManager(backends)
@@ -221,25 +222,25 @@ def get_relayhost_manager(db: DbDep):
 
 RelayHostManagerDep = Annotated[RelayHostManager, Depends(get_relayhost_manager)]
 
-def get_rspamd_settings(db: DbDep):
+def get_rspamd_settings_dep(db: DbDep):
     return RspamdSettings(db)
 
-RspamdSettingsDep = Annotated[RspamdSettings, Depends(get_rspamd_settings)]
+RspamdSettingsDep = Annotated[RspamdSettings, Depends(get_rspamd_settings_dep)]
 
 def get_rspamd_aliasexp(db: DbDep, store: StoreDep):
     return RspamdAliasexp(db, store)
 
 RspamdAliasexpDep = Annotated[RspamdAliasexp, Depends(get_rspamd_aliasexp)]
 
-def get_rspamd_bcc(db: DbDep):
+def get_rspamd_bcc_dep(db: DbDep):
     return RspamdBcc(db)
 
-RspamdBccDep = Annotated[RspamdBcc, Depends(get_rspamd_bcc)]
+RspamdBccDep = Annotated[RspamdBcc, Depends(get_rspamd_bcc_dep)]
 
-def get_rspamd_maps():
+def get_rspamd_maps_dep():
     return RspamdMaps(Path("/etc/rspamd/custom"))
 
-RspamdMapsDep = Annotated[RspamdMaps, Depends(get_rspamd_maps)]
+RspamdMapsDep = Annotated[RspamdMaps, Depends(get_rspamd_maps_dep)]
 
 def get_sogo(db: DbDep, memcached: MemcachedDep):
     return Sogo(db, memcached)
@@ -272,9 +273,9 @@ def post_domain(create: DomainCreate, manager: DomainManagerDep) -> DomainDetail
 @api_router.put("/domains/{domain}")
 def put_domain(domain: DomainStr, update: DomainUpdate, manager: DomainManagerDep) -> DomainDetails:
     with db_transaction(manager.db):
-        domain = manager.update_domain(domain, update)
+        model = manager.update_domain(domain, update)
 
-    return manager.get_domain_details(domain.domain)
+    return manager.get_domain_details(model.domain)
 
 
 @api_router.delete("/domains/{domain}")
@@ -491,7 +492,7 @@ def put_rspamd_map(map_name: str, update: RspamdMapUpdate, maps: RspamdMapsDep) 
 
 @api_router.get("/tokens")
 def get_tokens(manager: ApiTokenManagerDep) -> list[ApiTokenDetails]:
-    return manager.get_tokens()
+    return [ApiTokenDetails.model_validate(model) for model in manager.get_tokens()]
 
 
 @api_router.post("/tokens")
@@ -529,6 +530,8 @@ def get_rspamd_settings(request: Request, settings: RspamdSettingsDep) -> Respon
 def get_rspamd_taghandler(request: Request, aliasexp: RspamdAliasexpDep) -> Response:
     """Get how the recipient's mailbox handles tagged mail."""
     rcpt = request.headers.get("Rcpt")
+    if rcpt is None:
+        raise HTTPException(400, "Missing Rcpt header")
     content = aliasexp.get_tag_handler(rcpt)
     return Response(content=content, media_type="text/plain")
 
@@ -544,7 +547,7 @@ def get_rspamd_bcc(request: Request, bcc: RspamdBccDep) -> Response:
 
 @app.get("/rspamd/error", include_in_schema=False)
 async def get_rspamd_error(request: Request, queue: QueueDep) -> None:
-    await queue.publish("F2B_CHANNEL", f"Rspamd UI: Invalid password by {request.client.host}")
+    await queue.publish("F2B_CHANNEL", f"Rspamd UI: Invalid password by {request.client and request.client.host}")
     raise HTTPException(401, "Invalid password")
 
 
@@ -561,7 +564,7 @@ async def get_sogo_auth(
     response: Response,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> None:
-    ip = request.headers.get("X-Real-IP", request.client.host)
+    ip = request.headers.get("X-Real-IP", request.client.host if request.client else "")
     original_uri = request.headers.get("X-Original-URI", "")
     if re.match(r"^(\/SOGo|)\/dav.*", original_uri):
         service = "dav"
@@ -570,6 +573,7 @@ async def get_sogo_auth(
     else:
         service = "api"
 
+    username: str | None
     if credentials:
         username = credentials.username
         password = credentials.password
