@@ -465,7 +465,7 @@ services:
     restart: always
 
   postfix-tlspol:
-    image: zuplu/postfix-tlspol:v1.16.2@sha256:05ac1169b4bfe97c03d4ab3c306fa83730dfedff8a532ee23a48a53c980e2148
+    image: zuplu/postfix-tlspol:v1.17.1@sha256:08ca0ce59eab1cb5c46f5f8cac28d3d4a01dd3a9e62d405392d658642494dbb2
     volumes:
       - postfix-tlspol-vol-1:/data
     networks:
