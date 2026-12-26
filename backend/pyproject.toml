@@ -32,8 +32,8 @@ dependencies = [
     "requests>=2.32.3,<3.0.0",
     "sqlalchemy-utils>=0.41.2,<1.0.0",
     "sqlalchemy[asyncio]>=2.0.37,<3.0.0",
-    "taralog>=1.0.0,<2.0.0",
-    "taraqueue[redis]>=0.7.1,<1.0.0",
+    "taralog>=1.0.2,<2.0.0",
+    "taraqueue[redis]>=0.7.3,<1.0.0",
     "urllib3>=2.8.0,<3.0.0",
     "uvicorn[standard]>=0.34.0,<1.0.0",
     "yarl>=1.18.3,<2.0.0",
@@ -56,8 +56,11 @@ test = [
 check = [
     "deptry>=0.25.1,<1.0.0",
     "import-linter>=2.18,<3.0.0",
+    "mypy>=2.5.0,<3.0.0",
     "ruff>=0.15.0,<1.0.0",
     "taramail[test]",
+    "types-defusedxml>=0.7.0",
+    "types-sqlalchemy-utils>=1.1.0",
 ]
 
 docs = [
@@ -194,3 +197,11 @@ parallel = true
 source = [
     "taramail",
 ]
+
+[tool.mypy]
+files = ["taramail", "tests"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["lookuper", "nftables", "pymemcache.*"]
+follow_untyped_imports = true
