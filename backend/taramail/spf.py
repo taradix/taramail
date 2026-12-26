@@ -31,11 +31,11 @@ class DNSResolver(Resolver):
     """Real DNS resolver using socket and dnspython."""
 
     def resolve_a(self, domain: str) -> list[str]:
-        hosts = []
+        hosts: list[str] = []
         for family in (socket.AF_INET, socket.AF_INET6):
             with suppress(socket.gaierror):
                 results = socket.getaddrinfo(domain, None, family, socket.SOCK_STREAM)
-                hosts.extend(addr[4][0] for addr in results)
+                hosts.extend(str(addr[4][0]) for addr in results)
         return list(dict.fromkeys(hosts))
 
     def resolve_mx(self, domain: str) -> list[str]:

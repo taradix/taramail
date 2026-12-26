@@ -17,6 +17,7 @@ import zipfile
 from argparse import ArgumentParser
 from datetime import UTC, datetime
 from email.message import Message
+from typing import Any
 from xml.etree.ElementTree import Element
 
 from defusedxml.ElementTree import fromstring as safe_fromstring
@@ -65,7 +66,7 @@ def extract_xml_from_message(msg: Message) -> list[bytes]:
         filename = part.get_filename() or ""
 
         payload = part.get_payload(decode=True)
-        if payload is None:
+        if not isinstance(payload, bytes):
             continue
 
         if content_type == "application/zip" or filename.endswith(".zip"):
@@ -115,9 +116,11 @@ def parse_dmarc_xml(xml_data: bytes) -> tuple[dict, list[dict]]:
 
     # Report metadata
     metadata = root.find(f"{ns}report_metadata")
+    if metadata is None:
+        raise ValueError("DMARC report has no report_metadata")
     policy_published = root.find(f"{ns}policy_published")
 
-    report = {
+    report: dict[str, Any] = {
         "report_id": _text(metadata, f"{ns}report_id"),
         "org_name": _text(metadata, f"{ns}org_name"),
         "org_email": _text(metadata, f"{ns}email", default=""),
@@ -232,11 +235,12 @@ def update_metrics(report_data: dict, records_data: list[dict]) -> None:
         ).inc(record["count"])
 
 
-def _process_message(imap: imaplib.IMAP4, num: bytes, db) -> None:
+def _process_message(imap: imaplib.IMAP4, num: str, db) -> None:
     """Process a single IMAP message containing DMARC reports."""
     _, msg_data = imap.fetch(num, "(RFC822)")
-    raw_email = msg_data[0][1]
-    msg = email.message_from_bytes(raw_email)
+    if not isinstance(msg_data[0], tuple):
+        raise TypeError(f"Message {num} has no RFC822 body")
+    msg = email.message_from_bytes(msg_data[0][1])
 
     xml_contents = extract_xml_from_message(msg)
     if not xml_contents:
@@ -287,7 +291,7 @@ def fetch_and_process(env=os.environ) -> None:
             logger.info("No new DMARC reports")
             return
 
-        num_list = message_nums[0].split()
+        num_list = message_nums[0].decode().split()
         logger.info("Found %d unread messages to process", len(num_list))
 
         with get_db_session() as db:
