@@ -20,7 +20,7 @@ dependencies = [
     "fastapi>=0.115.6,<1.0.0",
     "idna>=3.11,<4.0",
     "jinja2>=3.1.6,<4.0.0",
-    "lookuper>=0.5.1,<1.0.0",
+    "lookuper>=1.0.1,<2.0.0",
     "more-itertools>=11.2.0,<11.3.0",
     "mysqlclient>=2.2.7,<3.0.0",
     "pip-nftables>=1.0.2.post1,<2.0.0",
@@ -203,5 +203,5 @@ files = ["taramail", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["lookuper", "nftables", "pymemcache.*"]
+module = ["nftables", "pymemcache.*"]
 follow_untyped_imports = true
