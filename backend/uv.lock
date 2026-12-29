@@ -1716,7 +1716,7 @@ requires-dist = [
     { name = "sqlalchemy-utils", specifier = ">=0.41.2,<1.0.0" },
     { name = "taralog", specifier = ">=1.0.2,<2.0.0" },
     { name = "taramail", extras = ["test"], marker = "extra == 'check'" },
-    { name = "taraqueue", extras = ["redis"], specifier = ">=0.7.3,<1.0.0" },
+    { name = "taraqueue", extras = ["redis"], specifier = ">=1.0.0,<2.0.0" },
     { name = "types-defusedxml", marker = "extra == 'check'", specifier = ">=0.7.0" },
     { name = "types-sqlalchemy-utils", marker = "extra == 'check'", specifier = ">=1.1.0" },
     { name = "urllib3", specifier = ">=2.8.0,<3.0.0" },
@@ -1727,14 +1727,14 @@ provides-extras = ["test", "check", "docs"]
 
 [[package]]
 name = "taraqueue"
-version = "0.7.3"
+version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/eb/60/a3c015214c68c5e894939d8179f97e921f5198c7da56de4741afa4779ce0/taraqueue-0.7.3.tar.gz", hash = "sha256:1017454101ba32ec9d4c4580795a54c929a84bd42abb3611073146b43e768057", size = 231928, upload-time = "2026-12-24T20:40:14.462Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/16/5a/3e3f9c0c39da43b10a965ab56ebc623fe7fe4f991722cb6883ee1fefc0d8/taraqueue-1.0.0.tar.gz", hash = "sha256:3239bf254ba085835d2ceb87c39d9c4f7f8cd0f9b80579ba0cd399355429541c", size = 232226, upload-time = "2026-12-29T14:56:56.004Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d4/89/2e9a07e8f2bb4bfe6e7f41523ab673064f3518d5ee9791b620add67efdbd/taraqueue-0.7.3-py3-none-any.whl", hash = "sha256:fae08326cf4b4d94d474124916c0cb60e3f3dd581ef21127be692c20b02b50e9", size = 8502, upload-time = "2026-12-24T20:40:13.681Z" },
+    { url = "https://files.pythonhosted.org/packages/94/b4/5dfda6293965d27acf71e1de1a5439bffeb45e7ae279cf05d445fb525315/taraqueue-1.0.0-py3-none-any.whl", hash = "sha256:db70775d1c9674ee7f8d6b139cdda45ccaaaa5ff944e15d13e56534b0801b74d", size = 8503, upload-time = "2026-12-29T14:56:55.116Z" },
 ]
 
 [package.optional-dependencies]
