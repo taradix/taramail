@@ -7,5 +7,5 @@ node_modules/
 # pytest-xprocess cache
 .xprocess/
 
-# Downloaded tools, like taramatic
+# Downloaded tools, like taracompose
 .bin/
