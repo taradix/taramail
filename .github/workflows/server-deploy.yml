@@ -4,11 +4,16 @@ name: server-deploy
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit on main to deploy, the branch head when empty.
+        type: string
 
 jobs:
-  # Manual runs redeploy the branch head. Roll back with git revert.
+  # Manual runs deploy the given commit on main, or the branch head. Roll back with git revert.
   server-deploy:
-    uses: taradix/.github/.github/workflows/server-deploy.yml@84f071b1c6035bbf2b0e952fa9cd57401d1bb829 # v5
+    uses: taradix/.github/.github/workflows/server-deploy.yml@4e0cb55a30eb972964d78d149ac739869f5886eb # v5
     with:
       environment: bender
+      sha: ${{ inputs.sha }}
     secrets: inherit
