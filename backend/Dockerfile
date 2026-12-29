@@ -7,7 +7,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 FROM base AS build
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 RUN apk add --no-cache \
   build-base \
