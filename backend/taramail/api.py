@@ -40,6 +40,7 @@ from prometheus_client import (
 )
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import EmailStr
+from taraqueue import Queue
 
 from taramail.admin import READ_METHODS
 from taramail.alias import (
@@ -553,6 +554,50 @@ async def get_rspamd_error(request: Request, queue: QueueDep) -> None:
 
 security = HTTPBasic(auto_error=False)
 
+NO_AUTH_HEADERS = {"X-User": "", "X-Auth": "", "X-Auth-Type": ""}
+
+
+def _sogo_service(original_uri: str) -> str:
+    """The service of the request nginx is authenticating: dav, eas or api, the web UI.
+
+    >>> _sogo_service("/SOGo/dav/user@example.com/")
+    'dav'
+    >>> _sogo_service("/Microsoft-Server-ActiveSync")
+    'eas'
+    >>> _sogo_service("/SOGo/")
+    'api'
+    """
+    if re.match(r"^(\/SOGo|)\/dav.*", original_uri):
+        return "dav"
+    if re.match(r"^(/SOGo|)/Microsoft-Server-ActiveSync", original_uri):
+        return "eas"
+    return "api"
+
+
+def _auth_headers(username: str, password: str) -> dict[str, str]:
+    """The headers nginx passes to SOGo to sign the user in."""
+    basic = b64encode(f"{username}:{password}".encode()).decode()
+    return {"X-User": username, "X-Auth": f"Basic {basic}", "X-Auth-Type": "Basic"}
+
+
+async def _check_password(
+    manager: AuthManager, queue: Queue, credentials: HTTPBasicCredentials, context: AuthContext,
+) -> None:
+    """Answer 401 unless the credentials sign in, and report wrong passwords to fail2ban."""
+    username = credentials.username
+    try:
+        authenticated = await run_in_threadpool(manager.authenticate, username, credentials.password, context)
+    except AuthDeniedError:
+        logger.warning("mail UI: Login denied for %s by %s", username, context.ip)
+        raise HTTPException(401, "Invalid login") from None
+
+    if not authenticated:
+        message = f"mail UI: Invalid password for {username} by {context.ip}"
+        logger.warning(message)
+        await queue.publish("F2B_CHANNEL", message)
+        raise HTTPException(401, "Invalid login")
+
+
 @app.get("/sogo-auth", include_in_schema=False)
 async def get_sogo_auth(
     credentials: Annotated[HTTPBasicCredentials | None, Depends(security)],
@@ -564,47 +609,25 @@ async def get_sogo_auth(
     response: Response,
     session_id: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> None:
-    ip = request.headers.get("X-Real-IP", request.client.host if request.client else "")
-    original_uri = request.headers.get("X-Original-URI", "")
-    if re.match(r"^(\/SOGo|)\/dav.*", original_uri):
-        service = "dav"
-    elif re.match(r"^(/SOGo|)/Microsoft-Server-ActiveSync", original_uri):
-        service = "eas"
-    else:
-        service = "api"
+    context = AuthContext(
+        ip=request.headers.get("X-Real-IP", request.client.host if request.client else ""),
+        service=_sogo_service(request.headers.get("X-Original-URI", "")),
+    )
 
-    username: str | None
     if credentials:
-        username = credentials.username
-        password = credentials.password
-        context = AuthContext(ip=ip, service=service)
-        try:
-            authenticated = await run_in_threadpool(manager.authenticate, username, password, context)
-        except AuthDeniedError:
-            logger.warning("mail UI: Login denied for %s by %s", username, ip)
-            raise HTTPException(401, "Invalid login") from None
-
-        if not authenticated:
-            message = f"mail UI: Invalid password for {username} by {ip}"
-            logger.warning(message)
-            await queue.publish("F2B_CHANNEL", message)
-            raise HTTPException(401, "Invalid login")
-
-    elif sso and session_id and (username := await run_in_threadpool(sso.get_session_username, session_id)):
-        password = sogo_creds.read_password()
-    elif sso and service == "api":
-        # 403, not 401, so nginx sends browsers to /sso/login but DAV and EAS clients keep their challenge.
-        raise HTTPException(403, "Sign in with single sign-on")
-    else:
-        response.headers["X-User"] = ""
-        response.headers["X-Auth"] = ""
-        response.headers["X-Auth-Type"] = ""
+        await _check_password(manager, queue, credentials, context)
+        response.headers.update(_auth_headers(credentials.username, credentials.password))
         return
 
-    basic = b64encode(f"{username}:{password}".encode()).decode()
-    response.headers["X-User"] = username
-    response.headers["X-Auth"] = f"Basic {basic}"
-    response.headers["X-Auth-Type"] = "Basic"
+    if sso and session_id and (username := await run_in_threadpool(sso.get_session_username, session_id)):
+        response.headers.update(_auth_headers(username, sogo_creds.read_password()))
+        return
+
+    if sso and context.service == "api":
+        # 403, not 401, so nginx sends browsers to /sso/login but DAV and EAS clients keep their challenge.
+        raise HTTPException(403, "Sign in with single sign-on")
+
+    response.headers.update(NO_AUTH_HEADERS)
 
 
 @app.get("/sso/login", include_in_schema=False)
