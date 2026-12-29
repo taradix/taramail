@@ -66,7 +66,7 @@ services:
           target: /app/alembic
 
   blackbox-exporter:
-    image: prom/blackbox-exporter:v0.30.0
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
     volumes:
       - ./blackbox_exporter/config.yml:/etc/blackbox_exporter/config.yml:ro
     networks:
@@ -106,7 +106,7 @@ services:
     restart: "no"
 
   clamd:
-    image: clamav/clamav:1.5.5
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     depends_on:
       unbound:
         condition: service_healthy
@@ -270,7 +270,7 @@ services:
         hard: 40000
 
   memcached:
-    image: memcached:1.6.47-alpine
+    image: memcached:1.6.47-alpine@sha256:6cddaa7796e9322de7ca2778b48ed7878c51b6514acaa68773f3282a75c76f32
     networks:
       default:
         aliases:
@@ -280,7 +280,7 @@ services:
     restart: always
 
   mysql:
-    image: mariadb:13.1
+    image: mariadb:13.1@sha256:396c449ce655b679f6abca2ecbcf7c2dfe1df233b3f22d83f2db17d5fcd1006c
     depends_on:
       unbound:
         condition: service_healthy
@@ -309,7 +309,7 @@ services:
     stop_grace_period: 45s
 
   mysqld-exporter:
-    image: prom/mysqld-exporter:v0.21.0
+    image: prom/mysqld-exporter:v0.21.0@sha256:afad0c59a154fea24ca5ea0e6f95f2b0b168601b111266963dc8a347715b5318
     depends_on:
       mysql:
         condition: service_healthy
@@ -342,7 +342,7 @@ services:
     stop_grace_period: 30s
 
   nginx:
-    image: nginx:1.31.11-alpine
+    image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     depends_on:
       api:
         condition: service_healthy
@@ -375,7 +375,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   nginx-exporter:
-    image: nginx/nginx-prometheus-exporter:1.5.5
+    image: nginx/nginx-prometheus-exporter:1.5.5@sha256:11200f6b6b38eafa02976ef5b9685ed55e295c4352aa023e404614d37ffb6f90
     depends_on:
       nginx:
         condition: service_started
@@ -388,7 +388,7 @@ services:
     restart: always
 
   ofelia:
-    image: mcuadros/ofelia:v3.0.8
+    image: mcuadros/ofelia:v3.0.8@sha256:c36048db84b0b54d47a689f723f6f5d19281ac4b87d90fa6433a4582b93f1a5b
     depends_on:
       dovecot:
         condition: service_started
@@ -475,7 +475,7 @@ services:
     restart: always
 
   prometheus:
-    image: prom/prometheus:v3.17.0
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/rules:/etc/prometheus/rules:ro
@@ -493,7 +493,7 @@ services:
     restart: always
 
   redis:
-    image: redis:8.12.2-alpine
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     volumes:
       - redis-vol-1:/data/
     networks:
@@ -507,7 +507,7 @@ services:
       - net.core.somaxconn=4096
 
   redis-exporter:
-    image: oliver006/redis_exporter:v1.100.0
+    image: oliver006/redis_exporter:v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
     depends_on:
       redis:
         condition: service_started
@@ -521,7 +521,7 @@ services:
     restart: always
 
   rspamd:
-    image: rspamd/rspamd:4.3.5
+    image: rspamd/rspamd:4.3.5@sha256:e860e7176acffd29966931fa01d8c11d312dd3cb48d55258f1795b1bda279e1b
     # Root to own the volume and the controller socket that dovecot and
     # postfix use; rspamd drops to _rspamd itself.
     user: root
