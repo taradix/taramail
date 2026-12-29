@@ -28,3 +28,30 @@ groups:
       severity: warn
       summary: "taramail is bouncing mail"
       description: "postfix sent over 20 non-delivery notices in the last hour, so mail isn't being delivered. postfix's log names the recipients and the reason."
+
+- name: taramail-slo
+  rules:
+  - record: taramail:probe_errors:ratio_avg5m
+    expr: 1 - avg(avg_over_time(probe_success{job=~"blackbox-http|blackbox-imaps?|blackbox-smtp-postfix"}[5m]))
+  - record: taramail:probe_errors:ratio_avg30m
+    expr: 1 - avg(avg_over_time(probe_success{job=~"blackbox-http|blackbox-imaps?|blackbox-smtp-postfix"}[30m]))
+  - record: taramail:probe_errors:ratio_avg1h
+    expr: 1 - avg(avg_over_time(probe_success{job=~"blackbox-http|blackbox-imaps?|blackbox-smtp-postfix"}[1h]))
+  - record: taramail:probe_errors:ratio_avg6h
+    expr: 1 - avg(avg_over_time(probe_success{job=~"blackbox-http|blackbox-imaps?|blackbox-smtp-postfix"}[6h]))
+
+  - alert: MailAvailabilityBudgetBurningFast
+    expr: taramail:probe_errors:ratio_avg1h > 14.4 * 0.005 and taramail:probe_errors:ratio_avg5m > 14.4 * 0.005
+    for: 2m
+    labels:
+      severity: page
+      summary: "taramail is failing its probes fast enough to spend its 30-day error budget in 2 days"
+      description: "Over 7.2% of the webmail, IMAP and submission probes failed in the last hour. The probe_success series by job show which service fails."
+
+  - alert: MailAvailabilityBudgetBurningSlowly
+    expr: taramail:probe_errors:ratio_avg6h > 6 * 0.005 and taramail:probe_errors:ratio_avg30m > 6 * 0.005
+    for: 15m
+    labels:
+      severity: warn
+      summary: "taramail is failing its probes fast enough to spend its 30-day error budget in 5 days"
+      description: "Over 3% of the webmail, IMAP and submission probes failed in the last 6 hours, often from a service that flaps. The probe_success series by job show which service fails."

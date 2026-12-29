@@ -70,3 +70,60 @@ tests:
       - eval_time: 60m
         alertname: MailBouncing
         exp_alerts: []
+
+  - name: A probe down for 30m burns the budget fast
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-imaps",instance="taramail-dovecot:993"}'
+        values: '1x60 0x30'
+      - series: 'probe_success{job="blackbox-http",instance="https://taramail-nginx:443"}'
+        values: '1x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: MailAvailabilityBudgetBurningFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              summary: taramail is failing its probes fast enough to spend its 30-day error budget in 2 days
+              description: Over 7.2% of the webmail, IMAP and submission probes failed in the last hour. The probe_success series by job show which service fails.
+
+  - name: A 3m probe blip doesn't burn the budget fast
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-imaps",instance="taramail-dovecot:993"}'
+        values: '1x60 0 0 0 1x30'
+      - series: 'probe_success{job="blackbox-http",instance="https://taramail-nginx:443"}'
+        values: '1x95'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: MailAvailabilityBudgetBurningFast
+        exp_alerts: []
+
+  - name: Probes failing 5% of the time burn the budget slowly
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-smtp-postfix",instance="taramail-postfix:589"}'
+        values: '0.95x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MailAvailabilityBudgetBurningSlowly
+        exp_alerts:
+          - exp_labels:
+              severity: warn
+              summary: taramail is failing its probes fast enough to spend its 30-day error budget in 5 days
+              description: Over 3% of the webmail, IMAP and submission probes failed in the last 6 hours, often from a service that flaps. The probe_success series by job show which service fails.
+      - eval_time: 20m
+        alertname: MailAvailabilityBudgetBurningFast
+        exp_alerts: []
+
+  - name: Internal probes don't count against the budget
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-redis",instance="taramail-redis:6379"}'
+        values: '0x90'
+      - series: 'probe_success{job="blackbox-http",instance="https://taramail-nginx:443"}'
+        values: '1x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: MailAvailabilityBudgetBurningFast
+        exp_alerts: []
