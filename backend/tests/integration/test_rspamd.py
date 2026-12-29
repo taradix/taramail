@@ -42,7 +42,7 @@ def test_rspamd_service(rspamd_service):
 @pytest.mark.parametrize(
     "client_ip, expected",
     [
-        ("192.0.2.1", True),  # EXTERNAL_RELAY_IPS in env_vars.
+        ("192.0.2.1", True),  # EXTERNAL_RELAY_IPS in compose_env.
         ("198.51.100.1", False),  # Direct client forging a Received header.
     ],
 )

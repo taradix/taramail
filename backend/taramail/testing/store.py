@@ -24,13 +24,13 @@ def memory_store():
 
 
 @pytest.fixture
-def redis_store(redis_service, env_vars):
+def redis_store(redis_service, compose_env):
     """Redis store fixture."""
     url = URL.build(
         scheme="redis",
         host=redis_service.ip,
         port=6379,
-        password=env_vars["REDIS_PASSWORD"],
+        password=compose_env["REDIS_PASSWORD"],
     )
     return Store.from_url(url)
 
