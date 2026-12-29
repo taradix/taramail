@@ -11,3 +11,20 @@ groups:
       severity: warn
       summary: "taramail's postfix exporter can't read {{ $labels.path }}"
       description: "The postfix exporter has failed to read {{ $labels.path }} for 10m, so the mail metrics are stale. Restarting postfix-exporter reconnects it."
+
+  # shortcut: 50 is a guess, tune it once the deferred queue's usual depth is known.
+  - alert: MailDeferredQueueGrowing
+    expr: postfix_showq_queue_depth{queue="deferred"} > 50
+    for: 1h
+    labels:
+      severity: warn
+      summary: "taramail's outgoing mail is stuck in the deferred queue"
+      description: "Over 50 messages have waited in postfix's deferred queue for 1h, so they aren't reaching their recipients. postfix's log says why the remote servers defer them, such as a blocklisted IP."
+
+  # shortcut: 20 an hour is a guess, tune it once the usual bounce rate is known.
+  - alert: MailBouncing
+    expr: increase(postfix_bounce_non_delivery_notification_total[1h]) > 20
+    labels:
+      severity: warn
+      summary: "taramail is bouncing mail"
+      description: "postfix sent over 20 non-delivery notices in the last hour, so mail isn't being delivered. postfix's log names the recipients and the reason."
