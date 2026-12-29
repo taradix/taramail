@@ -614,20 +614,20 @@ async def get_sogo_auth(
         service=_sogo_service(request.headers.get("X-Original-URI", "")),
     )
 
-    username: str | None
     if credentials:
         await _check_password(manager, queue, credentials, context)
-        username, password = credentials.username, credentials.password
-    elif sso and session_id and (username := await run_in_threadpool(sso.get_session_username, session_id)):
-        password = sogo_creds.read_password()
-    elif sso and context.service == "api":
-        # 403, not 401, so nginx sends browsers to /sso/login but DAV and EAS clients keep their challenge.
-        raise HTTPException(403, "Sign in with single sign-on")
-    else:
-        response.headers.update(NO_AUTH_HEADERS)
+        response.headers.update(_auth_headers(credentials.username, credentials.password))
         return
 
-    response.headers.update(_auth_headers(username, password))
+    if sso and session_id and (username := await run_in_threadpool(sso.get_session_username, session_id)):
+        response.headers.update(_auth_headers(username, sogo_creds.read_password()))
+        return
+
+    if sso and context.service == "api":
+        # 403, not 401, so nginx sends browsers to /sso/login but DAV and EAS clients keep their challenge.
+        raise HTTPException(403, "Sign in with single sign-on")
+
+    response.headers.update(NO_AUTH_HEADERS)
 
 
 @app.get("/sso/login", include_in_schema=False)
