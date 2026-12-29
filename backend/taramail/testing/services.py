@@ -1,13 +1,10 @@
 """Service fixtures."""
 
 import json
-import os
-from functools import partial
 from subprocess import CalledProcessError
 from uuid import uuid4
 
 import pytest
-from pytest_xdocker.compose import ComposeServer, PullPolicy
 from pytest_xdocker.docker import docker
 from pytest_xdocker.network import get_open_subnet
 from pytest_xdocker.retry import retry
@@ -16,7 +13,7 @@ from taramail.http import HTTPSession
 
 
 @pytest.fixture(scope="session")
-def env_vars(compose_project_name):
+def compose_env(compose_project_name):
     """Environment variables for the services.
 
     Static because they are persisted in volumes, e.g. mysql-vol-1.
@@ -45,34 +42,6 @@ def env_vars(compose_project_name):
         # subnet of its own, so the tests don't clash with other stacks.
         "IPV4_NETWORK": str(subnet.network_address).rsplit(".", 1)[0],
     }
-
-
-@pytest.fixture(scope="session")
-def env_file(env_vars, request):
-    """Environment file containing `env_vars`.
-
-    Cached for troubleshooting purposes.
-    """
-    env_file = request.config.cache.makedir("taramail") / "env"
-    with env_file.open("w") as f:
-        for k, v in env_vars.items():
-            f.write(f"{k}={v}\n")
-
-    return env_file
-
-
-@pytest.fixture(scope="session")
-def compose_server(env_file, process, request):
-    """Compose server built from source, or for the prebuilt images tagged IMAGE_TAG."""
-    image_tag = os.environ.get("IMAGE_TAG")
-    return partial(
-        ComposeServer,
-        env_file=env_file,
-        compose_files=[request.config.rootpath.parent / "compose.yml"],
-        build=not image_tag,
-        pull=PullPolicy.MISSING if image_tag else None,
-        process=process,
-    )
 
 
 @pytest.fixture(scope="session")
@@ -172,7 +141,7 @@ def redis_service(compose_server):
 
 
 @pytest.fixture(scope="session")
-def redis_client(redis_service, env_vars):
+def redis_client(redis_service, compose_env):
     """Redis client to the service fixture."""
     from redis import StrictRedis
 
@@ -181,7 +150,7 @@ def redis_client(redis_service, env_vars):
         port=6379,
         decode_responses=True,
         db=0,
-        password=env_vars["REDIS_PASSWORD"],
+        password=compose_env["REDIS_PASSWORD"],
     )
 
 

@@ -7,9 +7,9 @@ from taramail.db import get_db_url
 
 
 @pytest.fixture(scope="session")
-def db_url(env_vars, mysql_service):
+def db_url(compose_env, mysql_service):
     """Database URL of the MySQL service."""
-    return get_db_url({**env_vars, "DBHOST": mysql_service.ip})
+    return get_db_url({**compose_env, "DBHOST": mysql_service.ip})
 
 
 @pytest.fixture(scope="session")

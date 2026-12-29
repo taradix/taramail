@@ -36,6 +36,7 @@ jobs:
       packages: write
     env:
       IMAGE_TAG: ${{ github.sha }}-candidate
+      PYTEST_ADDOPTS: --compose-no-build
     steps:
       - name: Check out
         uses: actions/checkout@v7
