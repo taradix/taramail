@@ -1,9 +1,7 @@
-ARG DEBIAN_RELEASE=trixie
-FROM debian:${DEBIAN_RELEASE}-slim
+FROM debian:trixie-slim
 # Links the ghcr package to the repository.
 LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
-ARG DEBIAN_RELEASE
 ARG DEBIAN_FRONTEND=noninteractive
 ARG SOGO_DEBIAN_REPOSITORY=https://www.axis.cz/linux/debian
 # renovate: datasource=github-releases depName=tianon/gosu versioning=semver-coerced extractVersion=^(?<version>.*)$
@@ -28,7 +26,8 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
   && dpkg-deb --fsys-tarfile /tmp/axis-archive-keyring.deb \
     | tar -xO ./etc/apt/trusted.gpg.d/axis-archive-keyring.gpg > /usr/share/keyrings/axis-archive-keyring.gpg \
   && rm /tmp/axis-archive-keyring.deb \
-  && echo "deb [signed-by=/usr/share/keyrings/axis-archive-keyring.gpg] ${SOGO_DEBIAN_REPOSITORY} ${DEBIAN_RELEASE} sogo-v5" > /etc/apt/sources.list.d/sogo.list \
+  && . /etc/os-release \
+  && echo "deb [signed-by=/usr/share/keyrings/axis-archive-keyring.gpg] ${SOGO_DEBIAN_REPOSITORY} ${VERSION_CODENAME} sogo-v5" > /etc/apt/sources.list.d/sogo.list \
   # Pinned before the package creates it: dovecot gives this gid read access to the cron credentials.
   && groupadd --system --gid 999 sogo \
   && useradd --system --uid 999 --gid sogo --home-dir /var/lib/sogo --shell /usr/sbin/nologin sogo \
