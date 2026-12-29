@@ -27,6 +27,8 @@ check: $(VENV)
 	@$(RUN) deptry .
 	@echo "==> Checking Python imports..."
 	@$(RUN) lint-imports
+	@echo "==> Type checking Python code..."
+	@$(RUN) mypy
 
 .PHONY: test
 test: $(VENV)
