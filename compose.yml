@@ -121,6 +121,11 @@ services:
         aliases:
           - taramail-clamd
     restart: always
+    healthcheck:
+      test: [ "CMD", "clamdcheck.sh" ]
+      start_period: 600s
+      interval: 30s
+      timeout: 10s
     dns:
       - ${IPV4_NETWORK:-172.22.1}.254
 
@@ -250,6 +255,11 @@ services:
         aliases:
           - taramail-dovecot
     restart: always
+    healthcheck:
+      test: [ "CMD", "nc", "-z", "127.0.0.1", "10143" ]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
     labels:
       ofelia.enabled: "true"
       ofelia.job-exec.dovecot_maildir_gc.schedule: "@every 30m"
@@ -371,6 +381,11 @@ services:
         aliases:
           - taramail-nginx
     restart: always
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/nginx_status" ]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
     dns:
       - ${IPV4_NETWORK:-172.22.1}.254
 
@@ -503,6 +518,11 @@ services:
           - taramail-redis
     command: [ redis-server, --requirepass, "${REDIS_PASSWORD}", --user, quota_notify, "on", nopass, "~QW_*", "-@all", +get, +hget, +ping ]
     restart: always
+    healthcheck:
+      test: [ "CMD-SHELL", "redis-cli --no-auth-warning -a \"${REDIS_PASSWORD}\" ping | grep -q PONG" ]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
     sysctls:
       - net.core.somaxconn=4096
 
@@ -553,6 +573,11 @@ services:
         aliases:
           - taramail-rspamd
     restart: always
+    healthcheck:
+      test: [ "CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/11334 && printf 'GET /ping HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q pong <&3" ]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
     dns:
       - ${IPV4_NETWORK:-172.22.1}.254
     hostname: taramail-rspamd
@@ -612,6 +637,11 @@ services:
         aliases:
           - taramail-sogo
     restart: always
+    healthcheck:
+      test: [ "CMD", "bash", "-c", "</dev/tcp/127.0.0.1/20000" ]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
     labels:
       ofelia.enabled: "true"
       ofelia.job-exec.sogo_sessions.schedule: "@every 1m"
