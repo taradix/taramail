@@ -780,9 +780,12 @@ wheels = [
 
 [[package]]
 name = "lookuper"
-version = "0.5.1"
+version = "1.0.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/c3/87/5faab9b5e0ffadf6c3c2ab54ef94ec087dd451769dc8118108e342a54816/lookuper-0.5.1.tar.gz", hash = "sha256:e148d05532abbd3c5d3dc3d19f57df94bb4cffaa674965ecfaf3efe1e954ca74", size = 7172, upload-time = "2020-03-28T02:55:25.676Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8d/9f/5f796b7d328f83b9ee3c89ee0ba8d428b92fcf04aa5dec27f53ed08bf36e/lookuper-1.0.1.tar.gz", hash = "sha256:c5d19ecb645f284e6922c839cc928253bea18f09d56a888332065b131329a2c3", size = 49948, upload-time = "2026-12-29T16:18:35.962Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f1/11/c0f8cbf36ddb27efcdd88ff3083e83647b2aa74d7553f1947dbaac1b6324/lookuper-1.0.1-py3-none-any.whl", hash = "sha256:5bec481557ae859a7a81727e7fbf78d3ce0ec8a0ca18bd0892f01075988042be", size = 4453, upload-time = "2026-12-29T16:18:34.898Z" },
+]
 
 [[package]]
 name = "mako"
@@ -1691,7 +1694,7 @@ requires-dist = [
     { name = "idna", specifier = ">=3.11,<4.0" },
     { name = "import-linter", marker = "extra == 'check'", specifier = ">=2.18,<3.0.0" },
     { name = "jinja2", specifier = ">=3.1.6,<4.0.0" },
-    { name = "lookuper", specifier = ">=0.5.1,<1.0.0" },
+    { name = "lookuper", specifier = ">=1.0.1,<1.1.0" },
     { name = "more-itertools", specifier = ">=11.2.0,<11.3.0" },
     { name = "mypy", marker = "extra == 'check'", specifier = ">=2.5.0,<3.0.0" },
     { name = "mysqlclient", specifier = ">=2.2.7,<3.0.0" },
