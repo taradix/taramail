@@ -14,10 +14,11 @@ permissions: {}
 jobs:
   # Manual runs deploy the given commit on main, or the branch head. Roll back with git revert.
   server-deploy:
-    # The SSH secrets live in the environment, which the called job gets without inherit.
     permissions:
       contents: read
     uses: taradix/.github/.github/workflows/server-deploy.yml@6f1b4cd8b33bbc492f09445a97911c357506ed48 # v5
     with:
       environment: bender
       sha: ${{ inputs.sha }}
+    # The called workflow reads the bender environment's SSH secrets, which only inherit passes.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
