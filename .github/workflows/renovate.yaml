@@ -9,4 +9,5 @@ jobs:
     permissions:
       pull-requests: write
     uses: taradix/.github/.github/workflows/renovate-approve.yml@a26a1667189d120852bee634f7808284a30cab56 # v5
-    secrets: inherit
+    secrets:
+      CODEOWNER_TOKEN: ${{ secrets.CODEOWNER_TOKEN }}
