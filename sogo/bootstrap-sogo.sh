@@ -55,6 +55,10 @@ cat <<EOF > /var/lib/sogo/GNUstep/Defaults/sogod.plist
 EOF
 
 # Generate multi-domain setup
+domains() {
+  mariadb --skip-ssl --socket=/var/run/mysqld/mysqld.sock -u ${DBUSER} -p${DBPASS} ${DBNAME} -e "SELECT domain, CASE gal WHEN '1' THEN 'YES' ELSE 'NO' END AS gal FROM domain;" -B -N
+}
+DOMAINS=$(domains)
 while read -r line gal
   do
   echo "        <key>${line}</key>
@@ -97,7 +101,7 @@ while read -r line gal
                 </dict>" >> /var/lib/sogo/GNUstep/Defaults/sogod.plist
   echo "            </array>
         </dict>" >> /var/lib/sogo/GNUstep/Defaults/sogod.plist
-done < <(mariadb --skip-ssl --socket=/var/run/mysqld/mysqld.sock -u ${DBUSER} -p${DBPASS} ${DBNAME} -e "SELECT domain, CASE gal WHEN '1' THEN 'YES' ELSE 'NO' END AS gal FROM domain;" -B -N)
+done < <([[ -n ${DOMAINS} ]] && echo "${DOMAINS}")
 
 # Generate footer
 echo '    </dict>
@@ -122,5 +126,15 @@ chown -R sogo:sogo /sogo_backup
 
 # sogod runs as sogo and opens WOLogFile, the container stderr pipe that root owns
 chown sogo /dev/stderr
+
+# Restart when domains change, so the plist above is regenerated without
+# the Docker socket: stopping sogod (PID 1) lets restart: always rerun this.
+(
+  while sleep "${SOGO_DOMAINS_INTERVAL:-60}"; do
+    now=$(domains) || continue
+    [[ "${now}" == "${DOMAINS}" ]] && continue
+    kill 1
+  done
+) &
 
 exec gosu sogo /usr/sbin/sogod

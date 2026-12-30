@@ -1,7 +1,5 @@
 """Manager fixtures."""
 
-from unittest.mock import Mock
-
 import pytest
 
 from taramail.alias import AliasManager
@@ -38,8 +36,7 @@ def dkim_manager(redis_store):
 @pytest.fixture
 def domain_manager(db_session, redis_store, sogo):
     """Domain manager fixture."""
-    dockerapi = Mock()
-    return DomainManager(db_session, redis_store, dockerapi, sogo=sogo)
+    return DomainManager(db_session, redis_store, sogo=sogo)
 
 
 @pytest.fixture

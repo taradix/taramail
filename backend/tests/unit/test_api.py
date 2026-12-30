@@ -41,7 +41,7 @@ from taramail.sso import (
 def mailbox_username(api_app, unique):
     """Username of a new mailbox."""
     local_part, domain, password = unique("text"), unique("domain"), unique("password")
-    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/domains", json={"domain": domain})
     api_app.post("/api/mailboxes", json={
         "local_part": local_part,
         "domain": domain,
@@ -74,7 +74,6 @@ def test_api_domains_post(api_app, unique):
     domain = unique("domain")
     api_app.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     response = api_app.get(f"/api/domains/{domain}")
     assert response.status_code == 200
@@ -97,7 +96,6 @@ def test_api_domains_delete(api_app, unique):
     domain = unique("domain")
     api_app.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_app.delete(f"/api/domains/{domain}")
     response = api_app.get(f"/api/domains/{domain}")
@@ -114,7 +112,7 @@ def test_api_mailboxes_get(db_model, api_app):
 def test_api_mailboxes_post_reserved_domain(api_app, unique):
     """Posting a mailbox whose address is invalid, like at a reserved domain, should be refused without creating it."""
     domain, password = f"{unique('text')}.test", unique("password")
-    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/domains", json={"domain": domain})
     response = api_app.post("/api/mailboxes", json={
         "local_part": "alice",
         "domain": domain,
@@ -134,7 +132,6 @@ def test_api_mailboxes_post(api_app, unique):
     username = f"{local_part}@{domain}"
     api_app.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_app.post("/api/mailboxes", json={
         "local_part": local_part,
@@ -150,7 +147,7 @@ def test_api_mailboxes_post(api_app, unique):
 def test_api_rspamd_taghandler(handler, api_app, unique):
     """The rspamd tag handler should return the handler of the tagged recipient's mailbox."""
     local_part, domain, password = unique("text"), unique("domain"), unique("password")
-    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/domains", json={"domain": domain})
     api_app.post("/api/mailboxes", json={
         "local_part": local_part,
         "domain": domain,
@@ -165,7 +162,7 @@ def test_api_rspamd_taghandler(handler, api_app, unique):
 def test_api_rspamd_taghandler_alias(api_app, unique):
     """The rspamd tag handler should return the handler of the mailbox behind a tagged alias."""
     local_part, domain, password = unique("text"), unique("domain"), unique("password")
-    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/domains", json={"domain": domain})
     api_app.post("/api/mailboxes", json={
         "local_part": local_part,
         "domain": domain,
@@ -185,7 +182,7 @@ def test_api_rspamd_taghandler_alias(api_app, unique):
 def test_api_rspamd_taghandler_unknown(api_app, unique):
     """The rspamd tag handler should return none for a recipient without a mailbox."""
     domain = unique("domain")
-    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/domains", json={"domain": domain})
     response = api_app.get("/rspamd/taghandler", headers={"Rcpt": f"nobody+tag@{domain}"})
     assert response.text == "none"
 
@@ -204,7 +201,6 @@ def test_api_aliases_post(api_app, unique):
     address, goto = unique("email", domain=domain), unique("email")
     api_app.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     response = api_app.post("/api/aliases", json={
         "address": address,
@@ -220,7 +216,6 @@ def test_api_aliases_put(api_app, unique):
     address, goto = unique("email", domain=domain), unique("email")
     api_app.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_app.post("/api/aliases", json={
         "address": address,
@@ -249,7 +244,6 @@ def test_api_aliases_delete(api_app, unique):
     address, goto = unique("email", domain=domain), unique("email")
     api_app.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_app.post("/api/aliases", json={
         "address": address,
@@ -374,7 +368,6 @@ def test_sogo_auth_valid(api_app, unique):
     username = f"{local_part}@{domain}"
     api_app.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_app.post("/api/mailboxes", json={
         "local_part": local_part,
@@ -420,7 +413,6 @@ def test_sogo_auth_denied_not_reported(api_app, unique):
     username = f"{local_part}@{domain}"
     api_app.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_app.post("/api/mailboxes", json={
         "local_part": local_part,
@@ -845,7 +837,7 @@ def test_api_read_only_token(api_app, unique):
     token = api_app.post("/api/tokens", json={"name": "monitor", "access": "ro"}).json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
     assert api_app.get("/api/domains", headers=headers).status_code == 200
-    response = api_app.post("/api/domains", json={"domain": unique("domain"), "restart_sogo": False}, headers=headers)
+    response = api_app.post("/api/domains", json={"domain": unique("domain")}, headers=headers)
     assert response.status_code == 403
 
 
@@ -859,10 +851,10 @@ def test_api_audit_write(api_app, caplog, unique):
     """A write with a token should log the token's name, the request, its status and its parameters."""
     domain = unique("domain")
     caplog.set_level("INFO", "taramail.audit")
-    api_app.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_app.post("/api/domains", json={"domain": domain})
     api_app.delete(f"/api/domains/{domain}")
     assert audit_lines(caplog) == [
-        f'token:test POST /api/domains 200 {{"domain": "{domain}", "restart_sogo": false}}',
+        f'token:test POST /api/domains 200 {{"domain": "{domain}"}}',
         f"token:test DELETE /api/domains/{domain} 200",
     ]
 

@@ -25,7 +25,6 @@ from taramail.dkim import (
     DKIMCreate,
     DKIMManager,
 )
-from taramail.http import HTTPSession
 from taramail.models import (
     AliasDomainModel,
     AliasModel,
@@ -80,7 +79,6 @@ class DomainCreate(BaseModel):
     relay_unknown_only: bool = False
     dkim_selector: str = "dkim"
     key_size: int = 2 * kebi
-    restart_sogo: bool = True
 
 
 class DomainDetails(BaseModel):
@@ -130,7 +128,6 @@ class DomainManager:
 
     db: DBSession
     store: Store
-    dockerapi: HTTPSession = field(default=HTTPSession("http://taramail-dockerapi/"))
     dkim_manager: DKIMManager = field(default=Factory(
         lambda self: DKIMManager(self.store),
         takes_self=True,
@@ -243,9 +240,6 @@ class DomainManager:
         )
         with suppress(DKIMAlreadyExistsError):
             self.dkim_manager.create_key(dkim_create)
-
-        if domain_create.restart_sogo:
-            self.dockerapi.post("/services/sogo/restart")
 
         return model
 

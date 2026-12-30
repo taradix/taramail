@@ -37,3 +37,18 @@ def test_sogo_cron_creds(dovecot_service, sogo_service, creds_file, service, log
         login.format(user=user), password,
     )
     assert_that(auth.execute(), contains_string("auth succeeded"))
+
+
+def test_sogo_restarts_on_domain_change(api_session, sogo_service, unique):
+    """SOGo should load a new domain without a Docker-socket signal."""
+    domain = unique("domain")
+    api_session.post("/api/domains", json={"domain": domain})
+    plist = "/var/lib/sogo/GNUstep/Defaults/sogod.plist"
+
+    def read():
+        try:
+            return docker.exec_(sogo_service.name).with_command("cat", plist).execute()
+        except CalledProcessError:
+            return ""  # Restarting
+
+    retry(read).until(contains_string(f"<key>{domain}</key>"), tries=120)

@@ -100,14 +100,6 @@ taramail.dmarc module
    :show-inheritance:
    :undoc-members:
 
-taramail.dockerapi module
--------------------------
-
-.. automodule:: taramail.dockerapi
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
 taramail.domain module
 ----------------------
 

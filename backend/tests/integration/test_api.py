@@ -17,7 +17,6 @@ def test_api_domains(api_session, unique):
     domain = unique("domain")
     api_session.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_session.put(f"/api/domains/{domain}", json={"description": "test"})
     try:
@@ -36,7 +35,6 @@ def test_api_mailboxes(api_session, unique):
     username = f"{local_part}@{domain}"
     api_session.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_session.post("/api/mailboxes", json={
         "local_part": local_part,
@@ -66,7 +64,6 @@ def test_api_sogo_auth_service_access(api_session, unique, uri, allowed):
     username = f"{local_part}@{domain}"
     api_session.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     api_session.post("/api/mailboxes", json={
         "local_part": local_part,
@@ -97,7 +94,6 @@ def test_api_aliases(api_session, unique):
     address = unique("email", domain=domain)
     api_session.post("/api/domains", json={
         "domain": domain,
-        "restart_sogo": False,
     })
     response = api_session.post("/api/aliases", json={
         "address": address,

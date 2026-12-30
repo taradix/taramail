@@ -54,12 +54,6 @@ def custom_exporter(compose_server):
 
 
 @pytest.fixture(scope="session")
-def dockerapi_exporter(dockerapi_service):
-    """API exporter fixture."""
-    return Exporter(dockerapi_service.ip, 80)
-
-
-@pytest.fixture(scope="session")
 def dovecot_exporter(dovecot_service):
     """Dovecot exporter fixture."""
     return Exporter(dovecot_service.ip, 9166)
