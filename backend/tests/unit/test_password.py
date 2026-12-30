@@ -111,3 +111,19 @@ def test_verify_wrong_password(unique):
     plain_password1, plain_password2 = unique("password"), unique("password")
     hashed_password1 = hash_password(plain_password1)
     assert not verify_password(plain_password2, hashed_password1)
+
+
+@pytest.mark.parametrize("hashed_password", [
+    "$2b$12$abcdefghijklmnopqrstuv",
+    "{SSHA}abcdefghijklmnopqrstuv",
+])
+def test_verify_password_unknown_scheme(hashed_password):
+    """Verifying against a hash without a known scheme should return false."""
+    assert not verify_password("password", hashed_password)
+
+
+def test_verify_password_unknown_scheme_logs_no_hash(caplog):
+    """Verifying against a hash without a known scheme should not log the hash."""
+    verify_password("password", "{SSHA}abcdefghijklmnopqrstuv")
+
+    assert "abcdefghijklmnopqrstuv" not in caplog.text
