@@ -73,6 +73,7 @@ def test_nginx_api_needs_token(nginx_session):
 def proxy_protocol_get(ip, path, client="192.168.1.10"):
     """GET path from nginx's PROXY protocol listener, claiming client as the address, and return the status line."""
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
     with socket.create_connection((ip, 8443), timeout=10) as sock:

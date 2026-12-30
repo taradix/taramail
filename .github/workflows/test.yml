@@ -6,15 +6,21 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
+permissions: {}
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node environment
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
 
@@ -39,9 +45,10 @@ jobs:
       PYTEST_ADDOPTS: --compose-no-build
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
+          persist-credentials: false
 
       - name: Build images
         uses: taradix/.github/actions/build-images@a26a1667189d120852bee634f7808284a30cab56 # v5
@@ -65,7 +72,7 @@ jobs:
         uses: taradix/.github/actions/push-images@a26a1667189d120852bee634f7808284a30cab56 # v5
 
       - name: Upload HTML report on failure
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: backend-report
           path: backend/htmlcov
@@ -87,8 +94,9 @@ jobs:
   server-deploy:
     if: github.event_name == 'push'
     needs: [check, backend-test, promote]
+    permissions:
+      contents: read
     uses: ./.github/workflows/server-deploy.yml
-    secrets: inherit
 
   security-scan:
     if: github.event_name == 'push'
