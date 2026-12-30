@@ -97,6 +97,7 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/server-deploy.yml
+    secrets: inherit # zizmor: ignore[secrets-inherit]
 
   security-scan:
     if: github.event_name == 'push'
