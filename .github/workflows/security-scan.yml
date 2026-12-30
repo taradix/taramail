@@ -1,0 +1,16 @@
+name: security-scan
+
+# Weekly, and after promote on main, it scans the images and workflows, and
+# uploads the findings to the Security tab (see taradix/.github).
+on:
+  schedule:
+    - cron: "10 8 * * 1"
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  security-scan:
+    permissions:
+      contents: read
+      security-events: write
+    uses: taradix/.github/.github/workflows/security-scan.yml@a26a1667189d120852bee634f7808284a30cab56 # v5
