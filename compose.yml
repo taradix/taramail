@@ -530,7 +530,7 @@ services:
         rules=/etc/rspamd/custom/sa-rules
         (
           last=$$(md5sum "$$rules" 2>/dev/null)
-          while sleep ${SA_RULES_RELOAD_INTERVAL:-300}; do
+          while sleep "$${SA_RULES_RELOAD_INTERVAL}"; do
             now=$$(md5sum "$$rules" 2>/dev/null)
             [ "$$now" = "$$last" ] && continue
             last=$$now
@@ -559,6 +559,7 @@ services:
       - RSPAMD_IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - RSPAMD_REDIS_PASSWORD=${REDIS_PASSWORD}
       - RSPAMD_EXTERNAL_RELAY_IPS=${EXTERNAL_RELAY_IPS:-}
+      - SA_RULES_RELOAD_INTERVAL=${SA_RULES_RELOAD_INTERVAL:-300}
     networks:
       default:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.252
