@@ -1,5 +1,6 @@
 """Password functions."""
 
+import logging
 import re
 
 import bcrypt
@@ -10,6 +11,8 @@ from attrs import (
 from pydantic import BaseModel
 
 from taramail.store import Store
+
+logger = logging.getLogger(__name__)
 
 
 class PasswordValidationError(Exception):
@@ -84,9 +87,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
                     m.group("hashed_password").encode("utf-8"),
                 )
             case scheme:
-                raise ValueError(f"Unsupported scheme: {scheme}")
+                logger.warning("Unsupported password scheme: %s", scheme)
+                return False
 
-    raise ValueError(f"Missing scheme: {hashed_password}")
+    logger.warning("Password hash has no scheme")
+    return False
 
 
 def hash_password(plain_password: str, scheme="BLF-CRYPT") -> str:
