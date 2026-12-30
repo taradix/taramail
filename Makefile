@@ -29,7 +29,7 @@ check: $(NODE_MODULES)
 	@npm run lint
 
 # renovate: datasource=github-releases depName=taradix/taracompose
-TARACOMPOSE_VERSION := v0.0.35
+TARACOMPOSE_VERSION := v0.0.38
 TARACOMPOSE := .bin/taracompose-$(TARACOMPOSE_VERSION)
 
 $(TARACOMPOSE):
