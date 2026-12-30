@@ -51,6 +51,6 @@ undeploy: $(TARACOMPOSE)
 .PHONY: clean
 clean:
 	@echo "==> Cleaning ignored files..."
-	@git clean -Xfd
+	@git clean -Xfd -e '!.env'
 
 .DEFAULT_GOAL := test
