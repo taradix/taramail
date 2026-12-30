@@ -1,5 +1,6 @@
 """Integration tests for the SOGo service."""
 
+import re
 from subprocess import CalledProcessError
 
 import pytest
@@ -47,9 +48,7 @@ def test_sogo_cron_creds(dovecot_service, sogo_service, creds_file, service, log
 
 
 def test_sogo_restarts_on_domain_change(api_session, sogo_service, unique):
-    """SOGo should load a new domain without a Docker-socket signal."""
-    domain = unique("domain")
-    api_session.post("/api/domains", json={"domain": domain})
+    """SOGo should load a new domain without a Docker-socket signal, keeping its sessions."""
     plist = "/var/lib/sogo/GNUstep/Defaults/sogod.plist"
 
     def read():
@@ -58,4 +57,12 @@ def test_sogo_restarts_on_domain_change(api_session, sogo_service, unique):
         except CalledProcessError:
             return ""  # Restarting
 
-    retry(read).until(contains_string(f"<key>{domain}</key>"), tries=RESTART_TRIES)
+    def encryption_key(text):
+        return re.search(r"<key>SOGoEncryptionKey</key>\s*<string>([^<]+)</string>", text).group(1)
+
+    before = encryption_key(retry(read).until(contains_string("SOGoEncryptionKey"), tries=RESTART_TRIES))
+    domain = unique("domain")
+    api_session.post("/api/domains", json={"domain": domain})
+
+    after = retry(read).until(contains_string(f"<key>{domain}</key>"), tries=RESTART_TRIES)
+    assert_that(encryption_key(after), equal_to(before))

@@ -1,19 +1,27 @@
 #!/bin/bash
 
+# Keeps the password off the mariadb command lines, which ps would show
+export MYSQL_PWD="${DBPASS}"
+
 # Wait for MySQL to warm-up
-while ! mariadb-admin status --ssl=false --socket=/var/run/mysqld/mysqld.sock -u${DBUSER} -p${DBPASS} --silent; do
+while ! mariadb-admin status --ssl=false --socket=/var/run/mysqld/mysqld.sock -u "${DBUSER}" --silent; do
   echo "Waiting for database to come up..."
   sleep 2
 done
 
 # Wait for the api to create _sogo_static_view, it also refreshes it on startup
-while [[ -z $(mariadb --skip-ssl --socket=/var/run/mysqld/mysqld.sock -u ${DBUSER} -p${DBPASS} ${DBNAME} -B -e "SELECT 'OK' FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = '_sogo_static_view'") ]]; do
+while [[ -z $(mariadb --skip-ssl --socket=/var/run/mysqld/mysqld.sock -u "${DBUSER}" "${DBNAME}" -B -e "SELECT 'OK' FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = '_sogo_static_view'") ]]; do
   echo "Waiting for database initialization..."
   sleep 3
 done
 
-# cat /dev/urandom seems to hang here occasionally and is not recommended anyway, better use openssl
-RAND_PASS=$(openssl rand -base64 16 | tr -dc _A-Z-a-z-0-9)
+# Kept across restarts, which would otherwise end every webmail session
+KEY_FILE=/etc/sogo/encryption.key
+if [[ ! -s ${KEY_FILE} ]]; then
+  # cat /dev/urandom seems to hang here occasionally and is not recommended anyway, better use openssl
+  (umask 077; openssl rand -base64 16 | tr -dc _A-Z-a-z-0-9 > "${KEY_FILE}")
+fi
+RAND_PASS=$(<"${KEY_FILE}")
 
 # Generate plist header with timezone data
 mkdir -p /var/lib/sogo/GNUstep/Defaults/
@@ -56,7 +64,7 @@ EOF
 
 # Generate multi-domain setup
 domains() {
-  mariadb --skip-ssl --socket=/var/run/mysqld/mysqld.sock -u ${DBUSER} -p${DBPASS} ${DBNAME} -e "SELECT domain, CASE gal WHEN '1' THEN 'YES' ELSE 'NO' END AS gal FROM domain;" -B -N
+  mariadb --skip-ssl --socket=/var/run/mysqld/mysqld.sock -u "${DBUSER}" "${DBNAME}" -e "SELECT domain, CASE gal WHEN '1' THEN 'YES' ELSE 'NO' END AS gal FROM domain;" -B -N
 }
 DOMAINS=$(domains)
 while read -r line gal
