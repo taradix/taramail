@@ -1,11 +1,14 @@
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS supercronic
+# renovate: datasource=github-releases depName=aptible/supercronic
+ARG SUPERCRONIC_VERSION=v0.2.52
+RUN CGO_ENABLED=0 go install github.com/aptible/supercronic@$SUPERCRONIC_VERSION
+
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # Links the ghcr package to the repository.
 LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
 ARG DEBIAN_FRONTEND=noninteractive
 ENV LC_ALL C
-# renovate: datasource=github-releases depName=aptible/supercronic
-ARG SUPERCRONIC_VERSION=v0.2.52
 
 # Add groups and users before installing Postfix to not break compatibility
 RUN groupadd -g 102 postfix \
@@ -25,9 +28,9 @@ RUN groupadd -g 102 postfix \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& touch /etc/default/locale \
   && printf '#!/bin/bash\n/usr/sbin/postconf -c /opt/postfix/conf "$@"' > /usr/local/sbin/postconf \
-  && chmod +x /usr/local/sbin/postconf \
-  && curl -sSfL -o /usr/local/bin/supercronic "https://github.com/aptible/supercronic/releases/download/$SUPERCRONIC_VERSION/supercronic-linux-$(dpkg --print-architecture)" \
-  && chmod +x /usr/local/bin/supercronic
+  && chmod +x /usr/local/sbin/postconf
+
+COPY --from=supercronic /go/bin/supercronic /usr/local/bin/
 
 COPY postfix.sh \
   /opt/

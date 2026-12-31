@@ -5,7 +5,8 @@ LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache \
+    && pip uninstall -y pip
 
 FROM base AS build
 
