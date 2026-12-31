@@ -66,3 +66,13 @@ def test_sogo_restarts_on_domain_change(api_session, sogo_service, unique):
 
     after = retry(read).until(contains_string(f"<key>{domain}</key>"), tries=RESTART_TRIES)
     assert_that(encryption_key(after), equal_to(before))
+
+
+def test_sogo_scheduled_jobs(sogo_service):
+    """SOGo should schedule its jobs itself, without a Docker-socket exec."""
+    exec_ = docker.exec_(sogo_service.name)
+    retry(exec_.with_command("supercronic", "-test", "/etc/crontab").execute).catching(
+        CalledProcessError, tries=RESTART_TRIES,
+    )
+    running = exec_.with_command("sh", "-c", "grep -lx supercronic /proc/[0-9]*/comm")
+    retry(running.execute).catching(CalledProcessError, tries=RESTART_TRIES)

@@ -6,6 +6,8 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG SOGO_DEBIAN_REPOSITORY=https://www.axis.cz/linux/debian
 # renovate: datasource=github-releases depName=tianon/gosu versioning=semver-coerced extractVersion=^(?<version>.*)$
 ARG GOSU_VERSION=1.20
+# renovate: datasource=github-releases depName=aptible/supercronic
+ARG SUPERCRONIC_VERSION=v0.2.52
 ENV LC_ALL=C
 
 # Prerequisites
@@ -22,6 +24,8 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
   && wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$dpkgArch" \
   && chmod +x /usr/local/bin/gosu \
   && gosu nobody true \
+  && wget -O /usr/local/bin/supercronic "https://github.com/aptible/supercronic/releases/download/$SUPERCRONIC_VERSION/supercronic-linux-$dpkgArch" \
+  && chmod +x /usr/local/bin/supercronic \
   && wget https://www.axis.cz/linux/debian/axis-archive-keyring.deb -O /tmp/axis-archive-keyring.deb \
   && dpkg-deb --fsys-tarfile /tmp/axis-archive-keyring.deb \
     | tar -xO ./etc/apt/trusted.gpg.d/axis-archive-keyring.gpg > /usr/share/keyrings/axis-archive-keyring.gpg \
@@ -44,6 +48,7 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
 COPY bootstrap-sogo.sh \
   /
 
+COPY crontab /etc/crontab
 COPY docker-entrypoint.sh /
 ENTRYPOINT ["/docker-entrypoint.sh"]
 

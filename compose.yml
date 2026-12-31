@@ -235,14 +235,6 @@ services:
       start_period: 10s
       interval: 10s
       timeout: 5s
-    labels:
-      ofelia.enabled: "true"
-      ofelia.job-exec.dovecot_maildir_gc.schedule: "@every 30m"
-      ofelia.job-exec.dovecot_maildir_gc.command: "/bin/bash -c \"source /source_env.sh ; /usr/local/bin/gosu vmail /usr/local/bin/maildir_gc.sh\""
-      ofelia.job-exec.dovecot_sarules.schedule: "@every 24h"
-      ofelia.job-exec.dovecot_sarules.command: "/bin/bash -c \"/usr/local/bin/sa-rules.sh\""
-      ofelia.job-exec.dovecot_fts.schedule: "@every 24h"
-      ofelia.job-exec.dovecot_fts.command: "/bin/bash -c \"/usr/local/bin/gosu vmail /usr/local/bin/optimize-fts.sh\""
     cap_add:
       - NET_BIND_SERVICE
     dns:
@@ -376,24 +368,6 @@ services:
     command:
       - '-nginx.scrape-uri=http://taramail-nginx:8080/nginx_status'
     restart: always
-
-  ofelia:
-    image: mcuadros/ofelia:v3.0.8@sha256:c36048db84b0b54d47a689f723f6f5d19281ac4b87d90fa6433a4582b93f1a5b
-    depends_on:
-      dovecot:
-        condition: service_started
-      sogo:
-        condition: service_started
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    environment:
-      - TZ=${TZ:-UTC}
-    command: daemon --docker
-    restart: always
-    labels:
-      ofelia.enabled: "true"
-    security_opt:
-      - label=disable
 
   postfix:
     image: ghcr.io/taradix/taramail-postfix:${IMAGE_TAG:-dev}
@@ -636,16 +610,6 @@ services:
       start_period: 10s
       interval: 10s
       timeout: 5s
-    labels:
-      ofelia.enabled: "true"
-      ofelia.job-exec.sogo_sessions.schedule: "@every 1m"
-      ofelia.job-exec.sogo_sessions.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool -v expire-sessions $${SOGO_EXPIRE_SESSION} || exit 0\""
-      ofelia.job-exec.sogo_ealarms.schedule: "@every 1m"
-      ofelia.job-exec.sogo_ealarms.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-ealarms-notify -p /etc/sogo/cron.creds || exit 0\""
-      ofelia.job-exec.sogo_eautoreply.schedule: "@every 5m"
-      ofelia.job-exec.sogo_eautoreply.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool update-autoreply -p /etc/sogo/sieve.creds || exit 0\""
-      ofelia.job-exec.sogo_backup.schedule: "@every 24h"
-      ofelia.job-exec.sogo_backup.command: "/bin/bash -c \"[[ $${MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool backup /sogo_backup ALL || exit 0\""
     dns:
       - ${IPV4_NETWORK:-172.22.1}.254
     # sogod ignores SIGTERM as PID 1, the init process forwards it.

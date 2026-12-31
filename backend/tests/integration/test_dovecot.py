@@ -60,3 +60,10 @@ def test_dovecot_reloads_on_cert_change(dovecot_service, certbot_service):
     docker.exec_(certbot_service.name).with_command("sh", "-c", rotate).execute()
 
     retry(_served_cert, dovecot_service.ip).until(is_not(equal_to(before)))
+
+
+def test_dovecot_scheduled_jobs(dovecot_service):
+    """Dovecot should schedule its jobs itself, without a Docker-socket exec."""
+    exec_ = docker.exec_(dovecot_service.name)
+    exec_.with_command("supercronic", "-test", "/etc/crontab").execute()
+    exec_.with_command("sh", "-c", "grep -lx supercronic /proc/[0-9]*/comm").execute()
