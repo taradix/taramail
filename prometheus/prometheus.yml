@@ -129,10 +129,6 @@ scrape_configs:
     static_configs:
       - targets: ['taramail-dmarc:9199']
 
-  - job_name: 'dockerapi'
-    static_configs:
-      - targets: ['taramail-dockerapi:80']
-
   - job_name: 'dovecot'
     static_configs:
       - targets: ['taramail-dovecot:9166']

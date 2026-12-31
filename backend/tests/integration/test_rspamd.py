@@ -14,6 +14,7 @@ from hamcrest import (
     instance_of,
     not_,
 )
+from pytest_xdocker.docker import docker
 from pytest_xdocker.retry import (
     calling,
     retry,
@@ -253,7 +254,7 @@ def test_rspamd_tagged_mail(api_session, rspamd_service, unique, handler, header
     """Mail to user+tag@domain should be handled as the mailbox requested."""
     local_part, domain, password = unique("text"), unique("domain"), unique("password")
     username = f"{local_part}@{domain}"
-    api_session.post("/api/domains", json={"domain": domain, "restart_sogo": False})
+    api_session.post("/api/domains", json={"domain": domain})
     api_session.post("/api/mailboxes", json={
         "local_part": local_part,
         "domain": domain,
@@ -291,3 +292,28 @@ def test_rspamd_tagged_mail(api_session, rspamd_service, unique, handler, header
 
     value = str(make_header(decode_header(result["add_headers"][header])))
     assert value == expected
+
+
+def test_rspamd_reloads_on_sa_rules_change(rspamd_service):
+    """Rspamd should load new SpamAssassin rules without a Docker-socket signal."""
+    rules = "/etc/rspamd/custom/sa-rules"
+    # Same layout as the Heinlein rules, which rspamd is known to parse.
+    rule = (
+        "\nheader TARAMAIL_RELOAD\t\tSubject:=~/taramail reload/"
+        "\ndescribe TARAMAIL_RELOAD\t\tTaramail reload test"
+        "\nscore TARAMAIL_RELOAD\t\t1\n"
+    )
+    docker.exec_(rspamd_service.name).with_command(
+        "sh", "-c", f'touch {rules} && cp -p {rules} {rules}.bak && printf %s "$1" >> {rules}', "sh", rule,
+    ).execute()
+    http_session = HTTPSession(f"http://{rspamd_service.ip}:11333/")
+
+    def symbols(_http_session=http_session):
+        # The SpamAssassin rules skip mail without a From header.
+        response = _http_session.post("/checkv2", data="From: test@example.com\nSubject: taramail reload\n\nEmpty\n")
+        return response.json()["symbols"]
+
+    try:
+        retry(calling(symbols)).until(has_key("TARAMAIL_RELOAD"))
+    finally:
+        docker.exec_(rspamd_service.name).with_command("mv", f"{rules}.bak", rules).execute()

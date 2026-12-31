@@ -11,8 +11,6 @@ services:
     depends_on:
       borgmatic-init:
         condition: service_completed_successfully
-      dockerapi:
-        condition: service_started
       memcached:
         condition: service_started
       mysql:
@@ -186,29 +184,6 @@ services:
     restart: always
     dns:
       - ${IPV4_NETWORK:-172.22.1}.254
-
-  dockerapi:
-    image: ghcr.io/taradix/taramail-backend:${IMAGE_TAG:-dev}
-    build: backend
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    environment:
-      - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-taramail}
-    networks:
-      default:
-        aliases:
-          - taramail-dockerapi
-    command: uvicorn --host=0.0.0.0 --port=80 taramail.dockerapi:app --log-config=/app/log-config.yaml
-    restart: always
-    dns:
-      - ${IPV4_NETWORK:-172.22.1}.254
-    security_opt:
-      - label=disable
-    develop:
-      watch:
-        - action: sync+restart
-          path: ./backend/taramail
-          target: /app/taramail
 
   dovecot:
     image: ghcr.io/taradix/taramail-dovecot:${IMAGE_TAG:-dev}
@@ -545,7 +520,24 @@ services:
     # Root to own the volume and the controller socket that dovecot and
     # postfix use; rspamd drops to _rspamd itself.
     user: root
-    command: [bash, -c, "chown -R _rspamd:_rspamd /var/lib/rspamd && chmod 755 /var/lib/rspamd && exec rspamd -f -u _rspamd -g _rspamd"]
+    # The background loop reloads rspamd when dovecot's sa-rules.sh replaces
+    # the SpamAssassin rules, so it never needs the Docker socket.
+    command:
+      - bash
+      - -c
+      - |
+        chown -R _rspamd:_rspamd /var/lib/rspamd && chmod 755 /var/lib/rspamd || exit 1
+        rules=/etc/rspamd/custom/sa-rules
+        (
+          last=$$(md5sum "$$rules" 2>/dev/null)
+          while sleep "$${SA_RULES_RELOAD_INTERVAL}"; do
+            now=$$(md5sum "$$rules" 2>/dev/null)
+            [ "$$now" = "$$last" ] && continue
+            last=$$now
+            kill -HUP 1
+          done
+        ) &
+        exec rspamd -f -u _rspamd -g _rspamd
     depends_on:
       api:
         condition: service_healthy
@@ -567,6 +559,7 @@ services:
       - RSPAMD_IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - RSPAMD_REDIS_PASSWORD=${REDIS_PASSWORD}
       - RSPAMD_EXTERNAL_RELAY_IPS=${EXTERNAL_RELAY_IPS:-}
+      - SA_RULES_RELOAD_INTERVAL=${SA_RULES_RELOAD_INTERVAL:-300}
     networks:
       default:
         ipv4_address: ${IPV4_NETWORK:-172.22.1}.252
@@ -628,6 +621,7 @@ services:
       - DBPASS=${DBPASS}
       - IPV4_NETWORK=${IPV4_NETWORK:-172.22.1}
       - SOGO_EXPIRE_SESSION=${SOGO_EXPIRE_SESSION:-480}
+      - SOGO_DOMAINS_INTERVAL=${SOGO_DOMAINS_INTERVAL:-60}
       - MASTER=${MASTER:-y}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
       - TZ=${TZ:-UTC}

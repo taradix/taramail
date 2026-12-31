@@ -33,6 +33,8 @@ def compose_env(compose_project_name):
         "EXTERNAL_RELAY_IPS": "192.0.2.1",
         "CERT_SELF_SIGNED": "1",
         "CERT_RELOAD_INTERVAL": "1",
+        "SA_RULES_RELOAD_INTERVAL": "1",
+        "SOGO_DOMAINS_INTERVAL": "1",
         "MEMCACHED_ARGS": "-vv",
         "UNBOUND_CONF": "unbound.test.conf",
         "OIDC_DISCOVERY_URL": "http://id.test.local/.well-known/openid-configuration",
@@ -84,20 +86,6 @@ def clamd_service(compose_server):
     server = compose_server("socket found, clamd started")
     with server.run("clamd") as service:
         yield service
-
-
-@pytest.fixture(scope="session")
-def dockerapi_service(compose_server):
-    """Dockerapi service fixture."""
-    server = compose_server("Application startup complete")
-    with server.run("dockerapi") as service:
-        yield service
-
-
-@pytest.fixture(scope="session")
-def dockerapi_session(dockerapi_service):
-    """Dockerapi HTTP session to the service fixture."""
-    return HTTPSession(f"http://{dockerapi_service.ip}/")
 
 
 @pytest.fixture(scope="session")

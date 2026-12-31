@@ -1,2 +1,3 @@
 conf/cron.creds
 conf/sieve.creds
+conf/encryption.key

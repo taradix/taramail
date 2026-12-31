@@ -138,30 +138,6 @@ against SPF, DKIM, and DMARC authentication checks.
 
 .. _DMARC: https://datatracker.ietf.org/doc/html/rfc7489
 
-DockerAPI
----------
-
-The DockerAPI is used in containerized environments to interact with and
-manage Docker services programmatically. It serves several purposes:
-
-* **Container Management**
-
-  Enables starting, stopping, and restarting containers efficiently,
-  automating service management.
-
-* **Resource Monitoring**
-
-  Tracks resource usage such as CPU, memory, and disk across containers
-  to ensure smooth operation and diagnose performance issues.
-
-* **Access Control**
-
-  Ensures the DockerAPI is only accessible locally or over a secure,
-  trusted network.
-
-DockerAPI acts as the central mechanism for automating and orchestrating
-container operations in a controlled, and secure manner.
-
 Dovecot
 -------
 
