@@ -34,7 +34,7 @@ def test_sogo_service(sogo_service, unique):
 ])
 def test_sogo_cron_creds(dovecot_service, sogo_service, creds_file, service, login):
     """The SOGo cron jobs should read their credentials as sogo, and Dovecot should accept them from SOGo."""
-    read = docker.exec_(sogo_service.name).with_command("gosu", "sogo", "cat", creds_file)
+    read = docker.exec_(sogo_service.name).with_command("setpriv", "--reuid=sogo", "--regid=sogo", "--init-groups", "cat", creds_file)
     user, password = retry(read.execute).catching(CalledProcessError, tries=RESTART_TRIES).strip().split(":", 1)
     stat = docker.exec_(sogo_service.name).with_command("stat", "-c", "%a", creds_file)
     mode = retry(stat.execute).catching(CalledProcessError, tries=RESTART_TRIES)

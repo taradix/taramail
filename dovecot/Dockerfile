@@ -2,9 +2,6 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 # Links the ghcr package to the repository.
 LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
-# renovate: datasource=github-releases depName=tianon/gosu versioning=semver-coerced extractVersion=^(?<version>.*)$
-ARG GOSU_VERSION=1.20
-
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 
@@ -43,6 +40,7 @@ RUN addgroup -g 5000 vmail \
   py3-jinja2 \
   py3-redis \
   redis \
+  setpriv \
   tzdata \
   wget \
   dovecot \
@@ -56,11 +54,7 @@ RUN addgroup -g 5000 vmail \
   dovecot-pigeonhole-plugin \
   dovecot-pop3d \
   dovecot-fts-flatcurve \
-  supercronic \
-  && arch=$(arch | sed s/aarch64/arm64/ | sed s/x86_64/amd64/) \
-  && wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$arch" \
-  && chmod +x /usr/local/bin/gosu \
-  && gosu nobody true
+  supercronic
 
 COPY report-spam.sieve \
   report-ham.sieve \
