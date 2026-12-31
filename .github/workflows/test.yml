@@ -27,7 +27,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Set up Python environment
-        uses: taradix/.github/actions/setup-uv-env@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
+        uses: taradix/.github/actions/setup-uv-env@66cb0b194e977799b575c464adb8b3bd523c8b87 # v5
         with:
           extras: check
           working-directory: backend
@@ -53,12 +53,12 @@ jobs:
           persist-credentials: false
 
       - name: Build images
-        uses: taradix/.github/actions/build-images@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
+        uses: taradix/.github/actions/build-images@66cb0b194e977799b575c464adb8b3bd523c8b87 # v5
         with:
           no-cache: ${{ github.event_name == 'schedule' }}
 
       - name: Set up Python environment
-        uses: taradix/.github/actions/setup-uv-env@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
+        uses: taradix/.github/actions/setup-uv-env@66cb0b194e977799b575c464adb8b3bd523c8b87 # v5
         with:
           extras: test
           working-directory: backend
@@ -73,7 +73,7 @@ jobs:
 
       - name: Push images
         if: github.event_name != 'pull_request'
-        uses: taradix/.github/actions/push-images@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
+        uses: taradix/.github/actions/push-images@66cb0b194e977799b575c464adb8b3bd523c8b87 # v5
 
       - name: Upload HTML report on failure
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -91,7 +91,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: taradix/.github/.github/workflows/promote-images.yml@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
+    uses: taradix/.github/.github/workflows/promote-images.yml@66cb0b194e977799b575c464adb8b3bd523c8b87 # v5
     with:
       from: ${{ github.sha }}-candidate
 
@@ -109,4 +109,4 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: taradix/.github/.github/workflows/security-scan.yml@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
+    uses: taradix/.github/.github/workflows/security-scan.yml@66cb0b194e977799b575c464adb8b3bd523c8b87 # v5
