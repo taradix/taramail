@@ -426,8 +426,6 @@ services:
           - taramail-postfix-exporter
     command:
       - '--postfix.logfile_path=/var/log/postfix/maillog'
-      # The syslog_name of each master.cf service, so its lines aren't
-      # unsupported; monit's health checks on 589 are left uncounted.
       - '--postfix.smtpd_service_label=smtpd'
       - '--postfix.smtpd_service_label=smtps/smtpd'
       - '--postfix.smtpd_service_label=submission/smtpd'
