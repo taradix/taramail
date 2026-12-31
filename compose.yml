@@ -410,7 +410,7 @@ services:
       - ${IPV4_NETWORK:-172.22.1}.254
 
   postfix-exporter:
-    image: ghcr.io/hsn723/postfix_exporter:0.21.3@sha256:427eb62ad6f2a3e0393c9014ee83e4984537c2c4fd54cd32aad3d4e6bf0b477f
+    image: ghcr.io/hsn723/postfix_exporter:0.21.4@sha256:b936baba9b51d41605696cf2fce219f57ce05ff009c0a48d784b7b800baf4699
     depends_on:
       postfix:
         condition: service_healthy
