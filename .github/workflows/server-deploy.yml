@@ -16,7 +16,7 @@ jobs:
   server-deploy:
     permissions:
       contents: read
-    uses: taradix/.github/.github/workflows/server-deploy.yml@6f1b4cd8b33bbc492f09445a97911c357506ed48 # v5
+    uses: taradix/.github/.github/workflows/server-deploy.yml@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
     with:
       environment: bender
       sha: ${{ inputs.sha }}
