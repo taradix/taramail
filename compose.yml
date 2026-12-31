@@ -81,7 +81,7 @@ services:
     extends: borgmatic-init
 
   borgmatic-init:
-    image: ghcr.io/taradix/borgmatic:main@sha256:0e6ebdc978ba28197ffa66ee1cb348e50d53103873e0a9231fa32c5df1b18b0c
+    image: ghcr.io/taradix/borgmatic:main@sha256:dbaf5d16461da615df2ef1a3850e984b0ac9a573816cdd750819c6fb6981f106
     depends_on:
       mysql:
         condition: service_healthy
