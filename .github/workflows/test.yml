@@ -109,4 +109,4 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: ./.github/workflows/security-scan.yml
+    uses: taradix/.github/.github/workflows/security-scan.yml@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
