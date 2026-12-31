@@ -29,14 +29,13 @@ def test_postfix_exporter_reports_the_metrics_of_the_alert_rules(postfix_exporte
     assert_that(used - reported, empty())
 
 
-def test_postfix_exporter_reads_the_postfix_log(postfix_service, postfix_exporter):
-    """The exporter should count the lines of the shared log file, so it needs no Docker socket."""
-    def counted_lines():
-        # Every parsed line lands in some counter, unsupported ones included.
+def test_postfix_exporter_counts_submission_connects(postfix_service, postfix_exporter):
+    """Connects on a submission port should count as smtpd ones, read from the log file without a Docker socket."""
+    def connects():
         families = postfix_exporter.get_metrics()
-        return sum(s.value for f in families for s in f.samples if s.name.startswith("postfix_") and s.name.endswith("_total"))
+        return sum(s.value for f in families for s in f.samples if s.name == "postfix_smtpd_connects_total")
 
-    before = counted_lines()
-    with socket.create_connection((postfix_service.ip, 589), timeout=10) as sock:
+    before = connects()
+    with socket.create_connection((postfix_service.ip, 587), timeout=10) as sock:
         sock.recv(1024)
-    retry(counted_lines).until(greater_than(before))
+    retry(connects).until(greater_than(before))

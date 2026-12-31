@@ -304,6 +304,8 @@ services:
     build: backend
     volumes:
       - /lib/modules:/lib/modules:ro
+      # Follows the dovecot, nginx and postfix logs. The socket is root on the
+      # host, but so is privileged on the host network, which nftables needs.
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
       - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-taramail}
@@ -424,6 +426,15 @@ services:
           - taramail-postfix-exporter
     command:
       - '--postfix.logfile_path=/var/log/postfix/maillog'
+      # The syslog_name of each master.cf service, so its lines aren't
+      # unsupported; monit's health checks on 589 are left uncounted.
+      - '--postfix.smtpd_service_label=smtpd'
+      - '--postfix.smtpd_service_label=smtps/smtpd'
+      - '--postfix.smtpd_service_label=submission/smtpd'
+      - '--postfix.smtpd_service_label=sogo/smtpd'
+      - '--postfix.smtpd_service_label=bcc/smtpd'
+      - '--postfix.smtp_service_label=smtp'
+      - '--postfix.smtp_service_label=enforced-tls-smtp/smtp'
     restart: always
 
   postfix-tlspol:

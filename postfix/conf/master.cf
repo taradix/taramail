@@ -45,7 +45,7 @@ submission inet n       -       n       -       -       smtpd
 # enforced smtp connector
 smtp_enforced_tls      unix  -       -       n       -       -       smtp
   -o smtp_tls_security_level=encrypt
-  -o syslog_name=enforced-tls-smtp
+  -o syslog_name=postfix/enforced-tls-smtp
   -o smtp_delivery_status_filter=pcre:/opt/postfix/conf/smtp_dsn_filter
 
 # smtp connector used, when a transport map matched
