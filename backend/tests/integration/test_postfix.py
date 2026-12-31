@@ -4,7 +4,7 @@ import socket
 import ssl
 from subprocess import CalledProcessError
 
-from hamcrest import equal_to, is_not
+from hamcrest import equal_to, greater_than, is_not
 from pytest_xdocker.docker import docker
 from pytest_xdocker.retry import retry
 
@@ -57,3 +57,15 @@ def test_postfix_reloads_on_cert_change(postfix_service, certbot_service):
     docker.exec_(certbot_service.name).with_command("sh", "-c", rotate).execute()
 
     retry(_served_cert, postfix_service.ip).until(is_not(equal_to(before)))
+
+
+def test_postfix_logs_reach_docker_logs(postfix_service):
+    """Postfix should still log to docker logs, which netfilter follows, though it logs to a file."""
+    logs = docker.logs(postfix_service.name)
+
+    def connects():
+        return logs.execute().count("connect from")
+
+    before = connects()
+    get_postfix_banner(postfix_service.ip)
+    retry(connects).until(greater_than(before))

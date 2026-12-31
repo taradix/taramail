@@ -387,6 +387,7 @@ services:
       - ./postfix/conf:/opt/postfix/conf-source:ro,z
       - certbot-certs:/etc/letsencrypt:ro
       - postfix-vol-1:/var/spool/postfix
+      - postfix-log-vol-1:/var/log/postfix
       - rspamd-vol-1:/var/lib/rspamd
       - mysql-socket-vol-1:/run/mysqld/
     environment:
@@ -416,16 +417,13 @@ services:
         restart: true
     volumes:
       - postfix-vol-1:/var/spool/postfix:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    environment:
-      - DOCKER_HOST=unix:///var/run/docker.sock
+      - postfix-log-vol-1:/var/log/postfix:ro
     networks:
       default:
         aliases:
           - taramail-postfix-exporter
     command:
-      - '--docker.enable'
-      - '--docker.container.id=${COMPOSE_PROJECT_NAME:-taramail}-postfix-1'
+      - '--postfix.logfile_path=/var/log/postfix/maillog'
     restart: always
 
   postfix-tlspol:
@@ -654,6 +652,7 @@ volumes:
   mysql-vol-1:
   mysql-socket-vol-1:
   postfix-vol-1:
+  postfix-log-vol-1:
   postfix-tlspol-vol-1:
   prometheus-data:
   redis-vol-1:

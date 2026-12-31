@@ -1,0 +1,3 @@
+# Run by supercronic from postfix.sh, in the container's environment.
+# docker logs keeps the history, so the file only needs the current day.
+0 0 * * *  postfix -c /opt/postfix/conf logrotate && find /var/log/postfix -name 'maillog.*' -mtime +0 -delete
