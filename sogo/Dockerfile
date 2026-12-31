@@ -1,11 +1,14 @@
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS supercronic
+# renovate: datasource=github-releases depName=aptible/supercronic
+ARG SUPERCRONIC_VERSION=v0.2.52
+RUN CGO_ENABLED=0 go install github.com/aptible/supercronic@$SUPERCRONIC_VERSION
+
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # Links the ghcr package to the repository.
 LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG SOGO_DEBIAN_REPOSITORY=https://www.axis.cz/linux/debian
-# renovate: datasource=github-releases depName=aptible/supercronic
-ARG SUPERCRONIC_VERSION=v0.2.52
 ENV LC_ALL=C
 
 # Prerequisites
@@ -18,9 +21,6 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
   rsync \
   dirmngr \
   wget \
-  && dpkgArch="$(dpkg --print-architecture | awk -F- '{ print $NF }')" \
-  && wget -O /usr/local/bin/supercronic "https://github.com/aptible/supercronic/releases/download/$SUPERCRONIC_VERSION/supercronic-linux-$dpkgArch" \
-  && chmod +x /usr/local/bin/supercronic \
   && wget https://www.axis.cz/linux/debian/axis-archive-keyring.deb -O /tmp/axis-archive-keyring.deb \
   && dpkg-deb --fsys-tarfile /tmp/axis-archive-keyring.deb \
     | tar -xO ./etc/apt/trusted.gpg.d/axis-archive-keyring.gpg > /usr/share/keyrings/axis-archive-keyring.gpg \
@@ -43,6 +43,7 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
 COPY bootstrap-sogo.sh \
   /
 
+COPY --from=supercronic /go/bin/supercronic /usr/local/bin/
 COPY crontab /etc/crontab
 COPY docker-entrypoint.sh /
 ENTRYPOINT ["/docker-entrypoint.sh"]
