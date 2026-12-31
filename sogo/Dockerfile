@@ -4,8 +4,6 @@ LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG SOGO_DEBIAN_REPOSITORY=https://www.axis.cz/linux/debian
-# renovate: datasource=github-releases depName=tianon/gosu versioning=semver-coerced extractVersion=^(?<version>.*)$
-ARG GOSU_VERSION=1.20
 # renovate: datasource=github-releases depName=aptible/supercronic
 ARG SUPERCRONIC_VERSION=v0.2.52
 ENV LC_ALL=C
@@ -21,9 +19,6 @@ RUN echo "Building from repository $SOGO_DEBIAN_REPOSITORY" \
   dirmngr \
   wget \
   && dpkgArch="$(dpkg --print-architecture | awk -F- '{ print $NF }')" \
-  && wget -O /usr/local/bin/gosu "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$dpkgArch" \
-  && chmod +x /usr/local/bin/gosu \
-  && gosu nobody true \
   && wget -O /usr/local/bin/supercronic "https://github.com/aptible/supercronic/releases/download/$SUPERCRONIC_VERSION/supercronic-linux-$dpkgArch" \
   && chmod +x /usr/local/bin/supercronic \
   && wget https://www.axis.cz/linux/debian/axis-archive-keyring.deb -O /tmp/axis-archive-keyring.deb \

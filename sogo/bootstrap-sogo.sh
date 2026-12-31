@@ -150,4 +150,4 @@ if [[ ${MASTER} == y ]]; then
   supercronic -quiet -passthrough-logs -no-reap /etc/crontab &
 fi
 
-exec gosu sogo /usr/sbin/sogod
+HOME=/var/lib/sogo exec setpriv --reuid=sogo --regid=sogo --init-groups /usr/sbin/sogod

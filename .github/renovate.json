@@ -6,7 +6,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Update GOSU_VERSION in Dockerfiles",
+      "description": "Update ARG *_VERSION in Dockerfiles",
       "managerFilePatterns": [
         "/(^|/)Dockerfile$/"
       ],

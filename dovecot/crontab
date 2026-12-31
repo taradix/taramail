@@ -1,4 +1,4 @@
 # Run by supercronic from docker-entrypoint.sh, in the container's environment.
-*/30 * * * *  gosu vmail /usr/local/bin/maildir_gc.sh
+*/30 * * * *  HOME=/var/vmail setpriv --reuid=vmail --regid=vmail --init-groups /usr/local/bin/maildir_gc.sh
 17 2 * * *    /usr/local/bin/sa-rules.sh
-0 3 * * *     gosu vmail /usr/local/bin/optimize-fts.sh
+0 3 * * *     HOME=/var/vmail setpriv --reuid=vmail --regid=vmail --init-groups /usr/local/bin/optimize-fts.sh
