@@ -339,9 +339,6 @@ chmod +x /usr/lib/dovecot/sieve/rspamd-pipe-ham \
   /usr/local/bin/quota_notify.py \
   /usr/local/bin/optimize-fts.sh
 
-# Prepare environment file for cronjobs
-printenv | sed 's/^\(.*\)$/export \1/g' > /source_env.sh
-
 # Clean old PID if any
 [[ -f /var/run/dovecot/master.pid ]] && rm /var/run/dovecot/master.pid
 
@@ -369,5 +366,8 @@ interval=${CERT_RELOAD_INTERVAL:-300}
     doveadm reload
   done
 ) &
+
+# Scheduled jobs, so running them never needs the Docker socket
+supercronic -quiet -passthrough-logs -no-reap /etc/crontab &
 
 exec "$@"

@@ -145,4 +145,9 @@ chown sogo /dev/stderr
   done
 ) &
 
+# Scheduled jobs, so running them never needs the Docker socket
+if [[ ${MASTER} == y ]]; then
+  supercronic -quiet -passthrough-logs -no-reap /etc/crontab &
+fi
+
 exec gosu sogo /usr/sbin/sogod
