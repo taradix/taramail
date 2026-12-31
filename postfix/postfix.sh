@@ -414,5 +414,14 @@ interval=${CERT_RELOAD_INTERVAL:-300}
   done
 ) &
 
-# The master must be PID 1 and logs to stdout through maillog_file.
+# Postfix logs to a file the exporter reads, so it never needs the
+# Docker socket; tail copies it to stdout for docker logs and netfilter.
+# -n 0 so a restart doesn't replay old lines to netfilter.
+mkdir -p /var/log/postfix
+tail -F -n 0 /var/log/postfix/maillog 2>/dev/null &
+
+# Rotates the log file daily
+supercronic -quiet -passthrough-logs -no-reap /etc/crontab &
+
+# The master must be PID 1.
 exec postfix -c /opt/postfix/conf start-fg

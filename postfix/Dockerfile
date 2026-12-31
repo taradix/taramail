@@ -4,6 +4,8 @@ LABEL org.opencontainers.image.source=https://github.com/taradix/taramail
 
 ARG DEBIAN_FRONTEND=noninteractive
 ENV LC_ALL C
+# renovate: datasource=github-releases depName=aptible/supercronic
+ARG SUPERCRONIC_VERSION=v0.2.52
 
 # Add groups and users before installing Postfix to not break compatibility
 RUN groupadd -g 102 postfix \
@@ -23,10 +25,13 @@ RUN groupadd -g 102 postfix \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& touch /etc/default/locale \
   && printf '#!/bin/bash\n/usr/sbin/postconf -c /opt/postfix/conf "$@"' > /usr/local/sbin/postconf \
-  && chmod +x /usr/local/sbin/postconf
+  && chmod +x /usr/local/sbin/postconf \
+  && curl -sSfL -o /usr/local/bin/supercronic "https://github.com/aptible/supercronic/releases/download/$SUPERCRONIC_VERSION/supercronic-linux-$(dpkg --print-architecture)" \
+  && chmod +x /usr/local/bin/supercronic
 
 COPY postfix.sh \
   /opt/
+COPY crontab /etc/crontab
 COPY rspamd-pipe-ham \
   rspamd-pipe-spam \
   /usr/local/bin/
