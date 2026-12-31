@@ -8,6 +8,6 @@ jobs:
   auto-approve:
     permissions:
       pull-requests: write
-    uses: taradix/.github/.github/workflows/renovate-approve.yml@6f1b4cd8b33bbc492f09445a97911c357506ed48 # v5
+    uses: taradix/.github/.github/workflows/renovate-approve.yml@66cdb935cf25ccbd06150e88a06fdec4b6f4f8a8 # v5
     secrets:
       CODEOWNER_TOKEN: ${{ secrets.CODEOWNER_TOKEN }}
